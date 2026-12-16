@@ -19,6 +19,8 @@
 #include <linux/kmsg_dump.h>
 #include <linux/kthread.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
+#include <linux/reboot.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/slab.h>
@@ -353,13 +355,66 @@ static void show_tasks(void)
 	rcu_read_unlock();
 }
 
+/*
+ * The thread writes every 100 ms, which misses the last lines when init
+ * reboots right after a failure (a failed boot check, say). The reboot
+ * notifier drains kmsg and writes once more before the restart.
+ */
+static DEFINE_MUTEX(log_lock);
+static struct kmsg_dump_iter iter;
+static char line[1024];
+
+static void drain(void)
+{
+	size_t len;
+
+	while (kmsg_dump_get_line(&iter, false, line, sizeof(line), &len))
+		append(line, len);
+}
+
+static int bootlog_reboot(struct notifier_block *nb, unsigned long action, void *data)
+{
+	pr_info("bootlog: reboot (%lu, %s), writing the log\n", action,
+		data ? (char *)data : "");
+	mutex_lock(&log_lock);
+	drain();
+	if (dev && used > done)
+		flush();
+	mutex_unlock(&log_lock);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block bootlog_reboot_nb = {
+	.notifier_call = bootlog_reboot,
+	.priority = INT_MAX,
+};
+
+/*
+ * An oops in init (a vendor module crashing in its probe while init loads
+ * it) kills PID 1, and the panic that follows stops every CPU before the
+ * writer runs again. Hold the oopsing CPU for a moment instead, so the writer
+ * on another CPU can put the trace in the partition first.
+ */
+#define BOOTLOG_OOPS_HOLD_MS	1500
+
+static void bootlog_oops(struct kmsg_dumper *dumper,
+			 struct kmsg_dump_detail *detail)
+{
+	if (detail->reason != KMSG_DUMP_OOPS || !task)
+		return;
+	wake_up_process(task);
+	mdelay(BOOTLOG_OOPS_HOLD_MS);
+}
+
+static struct kmsg_dumper bootlog_dumper = {
+	.dump = bootlog_oops,
+	.max_reason = KMSG_DUMP_OOPS,
+};
+
 static int bootlog_thread(void *unused)
 {
-	static char line[1024];
-	struct kmsg_dump_iter iter;
 	unsigned long start = jiffies, beat = jiffies;
 	int tick = 0;
-	size_t len;
 
 	kmsg_dump_rewind(&iter);
 	/* the sequence number goes in once the partition is picked */
@@ -373,8 +428,8 @@ static int bootlog_thread(void *unused)
 				show_tasks();
 			tick++;
 		}
-		while (kmsg_dump_get_line(&iter, false, line, sizeof(line), &len))
-			append(line, len);
+		mutex_lock(&log_lock);
+		drain();
 		pmsg_poll();
 		if (!dev) {
 			struct file *f = find_logdump();
@@ -391,13 +446,15 @@ static int bootlog_thread(void *unused)
 		}
 		if (dev && used > done)
 			flush();
+		mutex_unlock(&log_lock);
 		msleep_interruptible(dev ? 100 : 500);
 	}
 	pr_info("bootlog: stopped after %u ms\n", jiffies_to_msecs(jiffies - start));
-	while (kmsg_dump_get_line(&iter, false, line, sizeof(line), &len))
-		append(line, len);
+	mutex_lock(&log_lock);
+	drain();
 	if (dev && used > done)
 		flush();
+	mutex_unlock(&log_lock);
 	while (!kthread_should_stop())
 		msleep_interruptible(1000);
 	return 0;
@@ -406,13 +463,19 @@ static int bootlog_thread(void *unused)
 static int __init bootlog_init(void)
 {
 	task = kthread_run(bootlog_thread, NULL, "bootlog");
-	return PTR_ERR_OR_ZERO(task);
+	if (IS_ERR(task))
+		return PTR_ERR(task);
+	register_reboot_notifier(&bootlog_reboot_nb);
+	kmsg_dump_register(&bootlog_dumper);
+	return 0;
 }
 
 static void __exit bootlog_exit(void)
 {
 	int i;
 
+	kmsg_dump_unregister(&bootlog_dumper);
+	unregister_reboot_notifier(&bootlog_reboot_nb);
 	kthread_stop(task);
 	if (dev)
 		fput(dev);
