@@ -62,7 +62,7 @@
 		(bridge)->connector->base.id : 0)
 
 struct dp_drm_mst_fw_helper_ops {
-	int (*atomic_find_time_slots)(struct drm_atomic_state *state,
+	int (*atomic_find_time_slots)(struct drm_atomic_commit *state,
 			struct drm_dp_mst_topology_mgr *mgr,
 			struct drm_dp_mst_port *port,
 			int pbn);
@@ -74,7 +74,7 @@ struct dp_drm_mst_fw_helper_ops {
 	void (*reset_vcpi_slots)(struct drm_dp_mst_topology_mgr *mgr,
 			struct drm_dp_mst_topology_state *mst_state,
 			struct drm_dp_mst_atomic_payload *new_payload);
-	int (*atomic_release_time_slots)(struct drm_atomic_state *state,
+	int (*atomic_release_time_slots)(struct drm_atomic_commit *state,
 			struct drm_dp_mst_topology_mgr *mgr,
 			struct drm_dp_mst_port *port);
 	int (*calc_pbn_mode)(struct dp_display_mode *dp_mode);
@@ -187,7 +187,7 @@ static const struct drm_private_state_funcs dp_mst_bridge_state_funcs = {
 };
 
 static struct dp_mst_bridge_state *dp_mst_get_bridge_atomic_state(
-		struct drm_atomic_state *state, struct dp_mst_bridge *bridge)
+		struct drm_atomic_commit *state, struct dp_mst_bridge *bridge)
 {
 	struct drm_device *dev = bridge->base.dev;
 
@@ -389,7 +389,7 @@ end:
 	return ret;
 }
 
-static int _dp_mst_compute_config(struct drm_atomic_state *state,
+static int _dp_mst_compute_config(struct drm_atomic_commit *state,
 		struct dp_mst_private *mst, struct drm_connector *connector,
 		struct dp_display_mode *mode)
 {
@@ -926,13 +926,38 @@ static struct drm_connector *
 dp_mst_drm_fixed_connector_init(struct dp_drv *drv,
 				struct drm_encoder *encoder);
 
+/* android18-7.3: bridges only have the atomic enable/disable ops */
+static void dp_mst_bridge_pre_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_mst_bridge_pre_enable(bridge);
+}
+
+static void dp_mst_bridge_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_mst_bridge_enable(bridge);
+}
+
+static void dp_mst_bridge_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_mst_bridge_disable(bridge);
+}
+
+static void dp_mst_bridge_post_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_mst_bridge_post_disable(bridge);
+}
+
 static const struct drm_bridge_funcs dp_mst_bridge_ops = {
 	.attach       = dp_mst_bridge_attach,
 	.mode_fixup   = dp_mst_bridge_mode_fixup,
-	.pre_enable   = dp_mst_bridge_pre_enable,
-	.enable       = dp_mst_bridge_enable,
-	.disable      = dp_mst_bridge_disable,
-	.post_disable = dp_mst_bridge_post_disable,
+	.atomic_pre_enable = dp_mst_bridge_pre_enable_atomic,
+	.atomic_enable = dp_mst_bridge_enable_atomic,
+	.atomic_disable = dp_mst_bridge_disable_atomic,
+	.atomic_post_disable = dp_mst_bridge_post_disable_atomic,
 	.mode_set     = dp_mst_bridge_mode_set,
 };
 
@@ -1320,7 +1345,7 @@ end:
 }
 
 static int dp_mst_connector_atomic_check(struct drm_connector *connector,
-		void *display, struct drm_atomic_state *state)
+		void *display, struct drm_atomic_commit *state)
 {
 	int rc = 0, slots, i;
 	bool vcpi_released = false;

@@ -4553,7 +4553,7 @@ static int msm_int_audrx_init(struct snd_soc_pcm_runtime *rtd)
 		bolero_component = component;
 	}
 
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 
 	ret = snd_soc_add_component_controls(component, msm_int_snd_controls,
 				ARRAY_SIZE(msm_int_snd_controls));
@@ -4611,7 +4611,7 @@ static int msm_int_audrx_init(struct snd_soc_pcm_runtime *rtd)
 		return -EINVAL;
 	}
 
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 	card = component->card->snd_card;
 
 	snd_soc_dapm_ignore_suspend(dapm, "EAR");

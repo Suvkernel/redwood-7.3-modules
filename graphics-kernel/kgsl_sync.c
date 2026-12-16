@@ -42,12 +42,12 @@ static inline void add_hw_fence(struct kgsl_sync_fence *kfence)
 	 * If dma fence is not signaled then increment the refcount one more time.
 	 * This refcount will be put back when this dma fence gets signaled.
 	 */
-	spin_lock_irqsave(fence->lock, flags);
+	dma_fence_lock_irqsave(fence, flags);
 	if (!test_bit(DMA_FENCE_FLAG_SIGNALED_BIT, &fence->flags)) {
 		kref_get(&kfence->hw_refcount);
 		__set_bit(KGSL_FENCE_FLAG_SIGNAL_REFCOUNT, &kfence->flags);
 	}
-	spin_unlock_irqrestore(fence->lock, flags);
+	dma_fence_unlock_irqrestore(fence, flags);
 }
 
 #ifdef CONFIG_QCOM_KGSL_SYNX

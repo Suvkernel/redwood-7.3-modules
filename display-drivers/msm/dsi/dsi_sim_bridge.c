@@ -141,14 +141,39 @@ static void dsi_sim_bridge_post_disable(struct drm_bridge *bridge)
 	DSI_DEBUG("DSI sim bridge post disabled\n");
 }
 
+/* android18-7.3: bridges only have the atomic enable/disable ops */
+static void dsi_sim_bridge_pre_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_sim_bridge_pre_enable(bridge);
+}
+
+static void dsi_sim_bridge_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_sim_bridge_enable(bridge);
+}
+
+static void dsi_sim_bridge_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_sim_bridge_disable(bridge);
+}
+
+static void dsi_sim_bridge_post_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_sim_bridge_post_disable(bridge);
+}
+
 static const struct drm_bridge_funcs dsi_sim_bridge_funcs = {
 	.attach = dsi_sim_bridge_attach,
 	.mode_fixup = dsi_sim_bridge_mode_fixup,
 	.mode_set = dsi_sim_bridge_mode_set,
-	.pre_enable = dsi_sim_bridge_pre_enable,
-	.enable = dsi_sim_bridge_enable,
-	.disable = dsi_sim_bridge_disable,
-	.post_disable = dsi_sim_bridge_post_disable,
+	.atomic_pre_enable = dsi_sim_bridge_pre_enable_atomic,
+	.atomic_enable = dsi_sim_bridge_enable_atomic,
+	.atomic_disable = dsi_sim_bridge_disable_atomic,
+	.atomic_post_disable = dsi_sim_bridge_post_disable_atomic,
 };
 
 static int dsi_sim_bridge_probe(struct i2c_client *client)

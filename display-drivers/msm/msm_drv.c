@@ -133,7 +133,7 @@ static void msm_drm_display_thread_priority_worker(struct kthread_work *work)
  * Zero for success or -errorno.
  */
 static int msm_atomic_check(struct drm_device *dev,
-			    struct drm_atomic_state *state)
+			    struct drm_atomic_commit *state)
 {
 	struct msm_drm_private *priv;
 
@@ -1240,11 +1240,13 @@ static void msm_lastclose(struct drm_device *dev)
 
 	msm_atomic_flush_display_threads(priv);
 
+#ifdef CONFIG_DRM_FBDEV_EMULATION
 	if (priv->fbdev) {
-		rc = drm_fb_helper_restore_fbdev_mode_unlocked(priv->fbdev);
+		rc = drm_fb_helper_restore_fbdev_mode_unlocked(priv->fbdev, false);
 		if (rc)
 			DRM_ERROR("restore FBDEV mode failed: %d\n", rc);
 	}
+#endif
 
 	/* wait again, before kms driver does it's lastclose commit */
 	msm_wait_event_timeout(priv->pending_crtcs_event, !priv->pending_crtcs,

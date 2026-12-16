@@ -1,7 +1,7 @@
 #!/bin/bash
-# Build redwood's mobile data stack (rmnet_mem, IPA, rmnet) against the 6.18
-# kernel in ~/r618/out, from Qualcomm's Bazel module lists via ddk2kbuild.py.
-R=${R:-$HOME/r618}; K=$R/redwood-6.18-kernel; O=$R/out; V=$R/redwood-6.18-modules; W=$R/vb; B=$V/bringup
+# Build redwood's mobile data stack (rmnet_mem, IPA, rmnet) against the 7.3
+# kernel in ~/r73/out, from Qualcomm's Bazel module lists via ddk2kbuild.py.
+R=${R:-$HOME/r73}; K=$R/redwood-7.3-kernel; O=$R/out; V=$R/redwood-7.3-modules; W=$R/vb; B=$V/bringup
 export PATH=${CLANG:-$HOME/tc/clang-r596125/bin}:$PATH
 MK="make -C $K O=$O ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= ${PAHOLE:+PAHOLE=$PAHOLE} -j${JOBS:-$(nproc)}"
 G="python3 $B/ddk2kbuild.py"

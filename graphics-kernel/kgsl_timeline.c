@@ -78,8 +78,14 @@ struct dma_fence *kgsl_timelines_to_fence_array(struct kgsl_device *device,
 		return fence;
 	}
 
+	/*
+	 * android18-7.3 dropped signal_on_any from dma_fence_array_create(), so
+	 * a wait-any timeline fence now signals once all of its fences have.
+	 */
+	if (any)
+		pr_warn_once("kgsl: timeline wait-any falls back to wait-all\n");
 	array = dma_fence_array_create(count, fences,
-		dma_fence_context_alloc(1), 0, any);
+		dma_fence_context_alloc(1), 0);
 
 	if (array)
 		return &array->base;

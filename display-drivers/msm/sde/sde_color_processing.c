@@ -190,7 +190,7 @@ static void pcc_override_commit_work_fn(struct work_struct *work)
 {
 	struct drm_crtc *crtc = READ_ONCE(pcc_override_crtc);
 	struct drm_modeset_acquire_ctx ctx;
-	struct drm_atomic_state *state;
+	struct drm_atomic_commit *state;
 	struct drm_crtc_state *crtc_state;
 	int ret;
 
@@ -199,7 +199,7 @@ static void pcc_override_commit_work_fn(struct work_struct *work)
 		return;
 
 	DRM_MODESET_LOCK_ALL_BEGIN(crtc->dev, ctx, 0, ret);
-	state = drm_atomic_state_alloc(crtc->dev);
+	state = drm_atomic_commit_alloc(crtc->dev);
 	if (!state) {
 		ret = -ENOMEM;
 		goto unlock;
@@ -210,7 +210,7 @@ static void pcc_override_commit_work_fn(struct work_struct *work)
 		ret = PTR_ERR(crtc_state);
 	else if (crtc_state->active)
 		ret = drm_atomic_commit(state);
-	drm_atomic_state_put(state);
+	drm_atomic_commit_put(state);
 unlock:
 	DRM_MODESET_LOCK_ALL_END(crtc->dev, ctx, ret);
 	if (ret)

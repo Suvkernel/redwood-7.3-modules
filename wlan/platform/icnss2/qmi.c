@@ -1027,7 +1027,7 @@ static int cnss_kernel_connect(struct socket *sock,
 			       struct sockaddr_qrtr *sq,
 			       int addrlen, int flags)
 {
-	return kernel_connect(sock, (struct sockaddr *)sq,
+	return kernel_connect(sock, (struct sockaddr_unsized *)sq,
 			      addrlen, flags);
 }
 

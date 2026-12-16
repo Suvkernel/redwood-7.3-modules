@@ -41,7 +41,7 @@ static u32 _hfi_kms_read_lsr_init_caps(struct hfi_catalog_base *catalog,
 
 
 static int hfi_kms_prepare_commit(struct sde_kms *kms,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	int i, ret = 0;
 	u32 disp_id;
@@ -90,7 +90,7 @@ static int hfi_kms_prepare_commit(struct sde_kms *kms,
 }
 
 static int hfi_kms_trigger_commit(struct sde_kms *kms,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	int i, ret = 0;
 	u32 disp_id;
@@ -175,7 +175,7 @@ static int hfi_kms_trigger_commit(struct sde_kms *kms,
 }
 
 static int hfi_kms_commit(struct sde_kms *kms,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	int i, ret = 0;
 	struct drm_crtc *crtc;

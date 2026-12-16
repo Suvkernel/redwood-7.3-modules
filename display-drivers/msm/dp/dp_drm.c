@@ -312,13 +312,38 @@ end:
 	return ret;
 }
 
+/* android18-7.3: bridges only have the atomic enable/disable ops */
+static void dp_bridge_pre_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_bridge_pre_enable(bridge);
+}
+
+static void dp_bridge_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_bridge_enable(bridge);
+}
+
+static void dp_bridge_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_bridge_disable(bridge);
+}
+
+static void dp_bridge_post_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dp_bridge_post_disable(bridge);
+}
+
 static const struct drm_bridge_funcs dp_bridge_ops = {
 	.attach       = dp_bridge_attach,
 	.mode_fixup   = dp_bridge_mode_fixup,
-	.pre_enable   = dp_bridge_pre_enable,
-	.enable       = dp_bridge_enable,
-	.disable      = dp_bridge_disable,
-	.post_disable = dp_bridge_post_disable,
+	.atomic_pre_enable = dp_bridge_pre_enable_atomic,
+	.atomic_enable = dp_bridge_enable_atomic,
+	.atomic_disable = dp_bridge_disable_atomic,
+	.atomic_post_disable = dp_bridge_post_disable_atomic,
 	.mode_set     = dp_bridge_mode_set,
 };
 
@@ -704,7 +729,7 @@ void dp_connector_post_open(struct drm_connector *connector, void *display)
 
 int dp_connector_atomic_check(struct drm_connector *connector,
 	void *display,
-	struct drm_atomic_state *a_state)
+	struct drm_atomic_commit *a_state)
 {
 	struct sde_connector *sde_conn;
 	struct drm_connector_state *old_state;

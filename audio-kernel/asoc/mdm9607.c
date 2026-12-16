@@ -1468,10 +1468,10 @@ static void mdm_ext_control(struct snd_soc_dapm_context *dapm)
 static int mdm_mi2s_set_spk(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct snd_soc_dapm_context *dapm;
 
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 
 	if (mdm_spk_control == ucontrol->value.integer.value[0])
 		return 0;
@@ -2314,7 +2314,7 @@ static int mdm_mi2s_audrx_init(struct snd_soc_pcm_runtime *rtd)
 	if (ret < 0)
 		goto done;
 
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 	snd_soc_dapm_new_controls(dapm, mdm9607_dapm_widgets,
 				  ARRAY_SIZE(mdm9607_dapm_widgets));
 

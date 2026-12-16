@@ -1242,7 +1242,7 @@ struct file *kgsl_memdesc_file_setup(struct kgsl_memdesc *memdesc)
 		return 0;
 
 	shmem_filp = shmem_file_setup("kgsl-3d0", memdesc->size,
-			VM_NORESERVE);
+			mk_vma_flags(VMA_NORESERVE_BIT));
 	if (IS_ERR(shmem_filp))
 		return shmem_filp;
 

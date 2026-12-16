@@ -50,7 +50,7 @@ static const struct soc_enum aw88261_xm_switch_enum =
 static int aw88261_xm_switch_get(struct snd_kcontrol *kcontrol,
 		struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *codec = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
 	struct aw88261 *aw88261 = snd_soc_component_get_drvdata(codec);
 
 	ucontrol->value.enumerated.item[0] = !aw88261->xm_off;
@@ -61,7 +61,7 @@ static int aw88261_xm_switch_get(struct snd_kcontrol *kcontrol,
 static int aw88261_xm_switch_put(struct snd_kcontrol *kcontrol,
 		struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *codec = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *codec = snd_kcontrol_chip(kcontrol);
 	struct aw88261 *aw88261 = snd_soc_component_get_drvdata(codec);
 	bool off = !ucontrol->value.enumerated.item[0];
 

@@ -19,6 +19,7 @@
 
 /* Include Files */
 
+#include <linux/hex.h>
 #include "osif_sync.h"
 #include <wlan_hdd_includes.h>
 #include <wlan_hdd_wowl.h>

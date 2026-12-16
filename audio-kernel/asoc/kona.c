@@ -2013,7 +2013,7 @@ static int tdm_slot_map_put(struct snd_kcontrol *kcontrol,
 	pr_debug("%s: interface = %d, channel = %d\n", __func__,
 		interface, channel);
 
-	component = snd_soc_kcontrol_component(kcontrol);
+	component = snd_kcontrol_chip(kcontrol);
 	pdata = snd_soc_card_get_drvdata(component->card);
 	config = ((struct tdm_dev_config *) tdm_cfg[interface / MAX_PATH]) +
 			((interface % MAX_PATH) * TDM_PORT_MAX) + channel;
@@ -5488,7 +5488,7 @@ static int msm_int_audrx_init(struct snd_soc_pcm_runtime *rtd)
 		return ret;
 	}
 
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 
 	ret = snd_soc_add_component_controls(component, msm_int_snd_controls,
 				ARRAY_SIZE(msm_int_snd_controls));
@@ -7377,7 +7377,7 @@ static int msm_wsa881x_init(struct snd_soc_component *component)
 	}
 
 	card = component->card->snd_card;
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 
 	if (!strcmp(component->name_prefix, "SpkrLeft")) {
 		dev_dbg(component->dev, "%s: setting left ch map to codec %s\n",
@@ -7390,7 +7390,7 @@ static int msm_wsa881x_init(struct snd_soc_component *component)
 			wsa881x_set_channel_map(component, &spkleft_ports[0],
 					WSA881X_MAX_SWR_PORTS, &ch_mask[0],
 					&ch_rate[0], &spkleft_port_types[0]);
-		if (dapm->component) {
+		if (snd_soc_dapm_to_component(dapm)) {
 			snd_soc_dapm_ignore_suspend(dapm, "SpkrLeft IN");
 			snd_soc_dapm_ignore_suspend(dapm, "SpkrLeft SPKR");
 		}
@@ -7405,7 +7405,7 @@ static int msm_wsa881x_init(struct snd_soc_component *component)
 			wsa881x_set_channel_map(component, &spkright_ports[0],
 					WSA881X_MAX_SWR_PORTS, &ch_mask[0],
 					&ch_rate[0], &spkright_port_types[0]);
-		if (dapm->component) {
+		if (snd_soc_dapm_to_component(dapm)) {
 			snd_soc_dapm_ignore_suspend(dapm, "SpkrRight IN");
 			snd_soc_dapm_ignore_suspend(dapm, "SpkrRight SPKR");
 		}
@@ -7439,7 +7439,7 @@ err:
 
 static int msm_aux_codec_init(struct snd_soc_component *component)
 {
-	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(component);
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
 	int ret = 0;
 	int codec_variant = -1;
 	void *mbhc_calibration;

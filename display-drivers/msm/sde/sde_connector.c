@@ -3193,7 +3193,7 @@ int sde_connector_get_dpms(struct drm_connector *connector)
 }
 
 int sde_connector_set_property_for_commit(struct drm_connector *connector,
-		struct drm_atomic_state *atomic_state,
+		struct drm_atomic_commit *atomic_state,
 		uint32_t property_idx, uint64_t value)
 {
 	struct drm_connector_state *state;
@@ -4113,7 +4113,7 @@ sde_connector_mode_valid(struct drm_connector *connector,
 
 static struct drm_encoder *
 sde_connector_atomic_best_encoder(struct drm_connector *connector,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct sde_connector *c_conn;
 	struct drm_encoder *encoder = NULL;
@@ -4135,7 +4135,7 @@ sde_connector_atomic_best_encoder(struct drm_connector *connector,
 }
 
 static int sde_connector_atomic_check(struct drm_connector *connector,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct sde_connector *c_conn;
 

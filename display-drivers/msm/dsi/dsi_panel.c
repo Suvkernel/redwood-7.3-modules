@@ -22,8 +22,28 @@
 #include "dsi_hfi.h"
 #include "sde_color_processing.h"
 
+/*
+ * android18-7.3 made drm_panel_init() static: panels must come from
+ * devm_drm_panel_alloc(). The DSI panel is embedded in struct dsi_panel, so
+ * set it up the same way here. container stays NULL and the extra reference
+ * is never dropped, so the refcount never frees the embedding struct.
+ */
+static void dsi_drm_panel_init(struct drm_panel *panel, struct device *dev,
+		const struct drm_panel_funcs *funcs, int connector_type)
+{
+	INIT_LIST_HEAD(&panel->list);
+	INIT_LIST_HEAD(&panel->followers);
+	mutex_init(&panel->follower_lock);
+	panel->dev = dev;
+	panel->funcs = funcs;
+	panel->connector_type = connector_type;
+	panel->container = NULL;
+	kref_init(&panel->refcount);
+}
+
 #if IS_ENABLED(CONFIG_ISL97900_LED)
 #include <misc/isl97900_led.h>
+
 
 #else
 enum isl_function {
@@ -5121,7 +5141,7 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 	panel->power_mode = SDE_MODE_DPMS_OFF;
 	atomic_set(&panel->esd_recovery_pending, 0);
 	atomic_set(&panel->ssr_in_progress, 0);
-	drm_panel_init(&panel->drm_panel, &panel->mipi_device.dev,
+	dsi_drm_panel_init(&panel->drm_panel, &panel->mipi_device.dev,
 			NULL, DRM_MODE_CONNECTOR_DSI);
 	panel->mipi_device.dev.of_node = of_node;
 

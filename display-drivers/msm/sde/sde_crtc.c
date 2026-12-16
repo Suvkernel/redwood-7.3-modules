@@ -408,7 +408,7 @@ static void _sde_crtc_check_loopback_pstates(struct drm_crtc_state *crtc_state)
 	 * pipes staged on that LM.
 	 */
 	drm_atomic_crtc_state_for_each_plane(plane, crtc_state) {
-		plane_state = drm_atomic_get_existing_plane_state(
+		plane_state = drm_atomic_get_new_plane_state(
 				crtc_state->state, plane);
 
 		if (!plane_state)
@@ -581,7 +581,7 @@ static int sde_crtc_get_lb_layout_split(struct drm_crtc *crtc, struct drm_crtc_s
 
 	cstate = to_sde_crtc_state(crtc_state);
 	drm_atomic_crtc_state_for_each_plane(plane, crtc_state) {
-		plane_state = drm_atomic_get_existing_plane_state(
+		plane_state = drm_atomic_get_new_plane_state(
 				crtc_state->state, plane);
 
 		if (!plane_state)
@@ -1096,7 +1096,7 @@ static void sde_crtc_destroy(struct drm_crtc *crtc)
 }
 
 static struct sde_connector_state *_sde_crtc_get_sde_connector_state(struct drm_crtc *crtc,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct drm_connector *conn;
 	struct drm_connector_state *conn_state;
@@ -5756,7 +5756,7 @@ end:
 }
 
 static void sde_crtc_atomic_begin(struct drm_crtc *crtc,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct drm_crtc_state *old_state = NULL;
 
@@ -5770,7 +5770,7 @@ static void sde_crtc_atomic_begin(struct drm_crtc *crtc,
 }
 
 static void sde_crtc_atomic_flush_common(struct drm_crtc *crtc,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct sde_crtc *sde_crtc;
 	struct drm_device *dev;
@@ -5890,7 +5890,7 @@ static void sde_crtc_atomic_flush_common(struct drm_crtc *crtc,
 }
 
 static void sde_crtc_atomic_flush(struct drm_crtc *crtc,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	return sde_crtc_atomic_flush_common(crtc, state);
 }
@@ -7094,7 +7094,7 @@ void _sde_crtc_register_event_callback(struct sde_crtc *sde_crtc,
 }
 
 static void sde_crtc_enable(struct drm_crtc *crtc,
-		struct drm_atomic_state *old_state)
+		struct drm_atomic_commit *old_state)
 {
 	struct sde_crtc *sde_crtc;
 	struct drm_encoder *encoder;
@@ -7850,7 +7850,7 @@ static int _sde_crtc_check_plane_layout(struct drm_crtc *crtc,
 		const struct msm_format *msm_fmt;
 		const struct sde_format *fmt;
 
-			plane_state = drm_atomic_get_existing_plane_state(
+			plane_state = drm_atomic_get_new_plane_state(
 				crtc_state->state, plane);
 
 		if (!plane_state)
@@ -8070,7 +8070,7 @@ end:
 }
 
 static int sde_crtc_atomic_check(struct drm_crtc *crtc,
-		struct drm_atomic_state *atomic_state)
+		struct drm_atomic_commit *atomic_state)
 {
 	struct drm_crtc_state *state = NULL;
 

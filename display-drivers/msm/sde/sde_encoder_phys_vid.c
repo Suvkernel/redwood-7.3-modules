@@ -1143,7 +1143,7 @@ retry:
 
 		if (ret < 0)
 			DRM_ERROR("failed to restore state, %d\n", ret);
-		drm_atomic_state_put(sde_enc->vrr_info.current_state);
+		drm_atomic_commit_put(sde_enc->vrr_info.current_state);
 		sde_enc->vrr_info.current_state = NULL;
 	}
 end:
@@ -1183,7 +1183,7 @@ retry:
 
 		if (IS_ERR_OR_NULL(sde_enc->vrr_info.current_state)) {
 			if (sde_kms->suspend_state) {
-				drm_atomic_state_put(sde_kms->suspend_state);
+				drm_atomic_commit_put(sde_kms->suspend_state);
 				sde_kms->suspend_state = NULL;
 			}
 		}

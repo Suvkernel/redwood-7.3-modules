@@ -72,12 +72,12 @@ struct msm_kms_funcs {
 	irqreturn_t (*irq)(struct msm_kms *kms);
 	/* modeset, bracketing atomic_commit(): */
 	void (*prepare_fence)(struct msm_kms *kms,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 	void (*prepare_commit)(struct msm_kms *kms,
-			struct drm_atomic_state *state);
-	void (*commit)(struct msm_kms *kms, struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
+	void (*commit)(struct msm_kms *kms, struct drm_atomic_commit *state);
 	void (*complete_commit)(struct msm_kms *kms,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 	/* cancel vrr timers */
 	void (*cancel_vrr_timers)(struct msm_kms *kms);
 	struct msm_display_mode *(*get_msm_mode)(
@@ -99,7 +99,7 @@ struct msm_kms_funcs {
 			struct drm_gem_object **bos);
 	/* perform complete atomic check of given atomic state */
 	int (*atomic_check)(struct msm_kms *kms,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 	/* misc: */
 	long (*round_pixclk)(struct msm_kms *kms, unsigned long rate,
 			struct drm_encoder *encoder);
@@ -144,7 +144,7 @@ struct msm_kms_funcs {
 	void (*debugfs_destroy)(struct msm_kms *kms);
 	/* handle continuous splash  */
 	int (*cont_splash_config)(struct msm_kms *kms,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 	/* check for continuous splash status */
 	bool (*check_for_splash)(struct msm_kms *kms);
 	/*trigger null flush if stuck in cont splash*/
@@ -183,7 +183,7 @@ struct msm_kms {
  * is kfree'd and set back to NULL.
  */
 struct msm_kms_state {
-	struct drm_atomic_state base;
+	struct drm_atomic_commit base;
 	void *state;
 };
 #define to_kms_state(x) container_of(x, struct msm_kms_state, base)

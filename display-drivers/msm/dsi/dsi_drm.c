@@ -828,13 +828,38 @@ int dsi_conn_get_mode_info(struct drm_connector *connector,
 	return 0;
 }
 
+/* android18-7.3: bridges only have the atomic enable/disable ops */
+static void dsi_bridge_pre_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_bridge_pre_enable(bridge);
+}
+
+static void dsi_bridge_enable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_bridge_enable(bridge);
+}
+
+static void dsi_bridge_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_bridge_disable(bridge);
+}
+
+static void dsi_bridge_post_disable_atomic(struct drm_bridge *bridge,
+		struct drm_atomic_commit *state)
+{
+	dsi_bridge_post_disable(bridge);
+}
+
 static const struct drm_bridge_funcs dsi_bridge_ops = {
 	.attach       = dsi_bridge_attach,
 	.mode_fixup   = dsi_bridge_mode_fixup,
-	.pre_enable   = dsi_bridge_pre_enable,
-	.enable       = dsi_bridge_enable,
-	.disable      = dsi_bridge_disable,
-	.post_disable = dsi_bridge_post_disable,
+	.atomic_pre_enable = dsi_bridge_pre_enable_atomic,
+	.atomic_enable = dsi_bridge_enable_atomic,
+	.atomic_disable = dsi_bridge_disable_atomic,
+	.atomic_post_disable = dsi_bridge_post_disable_atomic,
 	.mode_set     = dsi_bridge_mode_set,
 };
 

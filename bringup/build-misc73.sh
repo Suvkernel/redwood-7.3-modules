@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build redwood NFC (nxp-nci) and camera (camera.ko, Titan 570) against the
-# 6.18 kernel in ~/r618/out.
-R=${R:-$HOME/r618}; K=$R/redwood-6.18-kernel; O=$R/out; V=$R/redwood-6.18-modules; W=$R/vb
+# 7.3 kernel in ~/r73/out.
+R=${R:-$HOME/r73}; K=$R/redwood-7.3-kernel; O=$R/out; V=$R/redwood-7.3-modules; W=$R/vb
 export PATH=${CLANG:-$HOME/tc/clang-r596125/bin}:$PATH
 MK="make -C $K O=$O ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= ${PAHOLE:+PAHOLE=$PAHOLE} -j${JOBS:-$(nproc)}"
 for t in ${*:-nfc-driver camera-kernel}; do

@@ -101,7 +101,7 @@ static unsigned long kgsl_mm_get_unmapped_area(struct mm_struct *mm, struct file
 		     unsigned long addr, unsigned long len,
 		     unsigned long pgoff, unsigned long flags)
 {
-	return mm_get_unmapped_area(mm, file, addr, len, pgoff, flags);
+	return mm_get_unmapped_area(file, addr, len, pgoff, flags);
 }
 
 /*
@@ -5186,7 +5186,7 @@ static int _register_device(struct kgsl_device *device)
 	 */
 	if (kgsl_mmu_has_feature(device, KGSL_MMU_IO_COHERENT) &&
 		IS_ENABLED(CONFIG_QCOM_KGSL_IOCOHERENCY_DEFAULT))
-		device->dev->dma_coherent = true;
+		dev_set_dma_coherent(device->dev);
 
 	dma_set_max_seg_size(device->dev, (u32)DMA_BIT_MASK(32));
 

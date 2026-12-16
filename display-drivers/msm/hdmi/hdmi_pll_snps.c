@@ -512,6 +512,16 @@ static long hdmi_pll_vco_div_clk_round(struct clk_hw *hw,
 	return hdmi_pll_vco_div_clk_recalc_rate(hw, *parent_rate);
 }
 
+static int hdmi_pll_vco_div_clk_round_det(struct clk_hw *hw, struct clk_rate_request *req)
+{
+	long rate = hdmi_pll_vco_div_clk_round(hw, req->rate, &req->best_parent_rate);
+
+	if (rate < 0)
+		return rate;
+	req->rate = rate;
+	return 0;
+}
+
 /*
  * Adding this redundant function to better understand
  * the pll configuration process, and make it inline/similar
@@ -609,7 +619,7 @@ static int hdmi_pll_snps_unprepare(struct hdmi_pll *pll)
 
 static const struct clk_ops hdmi_phy_pll_clk_ops = {
 	.recalc_rate    = hdmi_pll_vco_div_clk_recalc_rate,
-	.round_rate     = hdmi_pll_vco_div_clk_round,
+	.determine_rate     = hdmi_pll_vco_div_clk_round_det,
 };
 
 static struct clk_init_data phy_pll_clks[HDMI_PLL_NUM_CLKS] = {

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Build redwood's base dtb (yupik.dtb) and overlay dtbo for the 6.18 kernel.
+# Build redwood's base dtb (yupik.dtb) and overlay dtbo for the 7.3 kernel.
 set -e
-R=${R:-$HOME/r618}
-DT=$R/redwood-6.18-devicetrees
-K=$R/redwood-6.18-kernel
+R=${R:-$HOME/r73}
+DT=$R/redwood-7.3-devicetrees
+K=$R/redwood-7.3-kernel
 O=$R/out-dt
 DTC=$R/out/scripts/dtc/dtc
 CC=${CLANG:-$HOME/tc/clang-r596125/bin}/clang

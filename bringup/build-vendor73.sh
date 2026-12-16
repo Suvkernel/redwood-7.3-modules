@@ -1,10 +1,10 @@
 #!/bin/bash
-# Build redwood's out-of-tree vendor modules against the 6.18 kernel in
-# ~/r618/out. Each tree builds in its own copy under ~/r618/vb, logs go to
-# ~/r618/vb/<name>.log. Usage: build-vendor618.sh [tree ...]
+# Build redwood's out-of-tree vendor modules against the 7.3 kernel in
+# ~/r73/out. Each tree builds in its own copy under ~/r73/vb, logs go to
+# ~/r73/vb/<name>.log. Usage: build-vendor73.sh [tree ...]
 # Vendor trees never get out/Module.symvers in KBUILD_EXTRA_SYMBOLS: modpost
 # already reads it through O=, passing it again makes every symbol "exported twice".
-R=${R:-$HOME/r618}; K=$R/redwood-6.18-kernel; O=$R/out; V=$R/redwood-6.18-modules; W=$R/vb
+R=${R:-$HOME/r73}; K=$R/redwood-7.3-kernel; O=$R/out; V=$R/redwood-7.3-modules; W=$R/vb
 B=$V/bringup
 export PATH=${CLANG:-$HOME/tc/clang-r596125/bin}:$PATH
 MK="make -C $K O=$O ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= ${PAHOLE:+PAHOLE=$PAHOLE} -j${JOBS:-$(nproc)}"

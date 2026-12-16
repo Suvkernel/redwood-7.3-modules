@@ -196,7 +196,7 @@ end:
 }
 
 static int _sde_vm_resource_init(struct sde_kms *sde_kms,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	int rc = 0;
 

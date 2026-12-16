@@ -25,6 +25,7 @@
 
 /* Include Files */
 
+#include <linux/hex.h>
 #include <linux/firmware.h>
 #include <linux/string.h>
 #include <wlan_hdd_includes.h>

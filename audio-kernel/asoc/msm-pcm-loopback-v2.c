@@ -981,7 +981,7 @@ static int msm_pcm_channel_mixer_cfg_ctl_put(struct snd_kcontrol *kcontrol,
 	int be_id = 0, i = 0;
 	struct msm_pcm_loopback *prtd = NULL;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct snd_pcm *pcm = NULL;
 	struct snd_pcm_substream *substream = NULL;
@@ -1104,7 +1104,7 @@ static int msm_pcm_channel_mixer_cfg_ctl_get(struct snd_kcontrol *kcontrol,
 	u64 fe_id = kcontrol->private_value & 0xFF;
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1130,7 +1130,7 @@ static int msm_pcm_channel_mixer_output_map_ctl_put(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1156,7 +1156,7 @@ static int msm_pcm_channel_mixer_output_map_ctl_get(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1180,7 +1180,7 @@ static int msm_pcm_channel_mixer_input_map_ctl_put(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1205,7 +1205,7 @@ static int msm_pcm_channel_mixer_input_map_ctl_get(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1230,7 +1230,7 @@ static int msm_pcm_channel_mixer_weight_ctl_put(
 	int channel = (kcontrol->private_value >> 16) & 0xFF;
 	int i = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	struct msm_pcm_channel_mixer *chmixer_pspd;
 
@@ -1260,7 +1260,7 @@ static int msm_pcm_channel_mixer_weight_ctl_get(
 	int session_type = (kcontrol->private_value >> 8) & 0xFF;
 	int channel = (kcontrol->private_value >> 16) & 0xFF;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct msm_pcm_pdata *pdata = dev_get_drvdata(component->dev);
 	int i = 0;
 	struct msm_pcm_channel_mixer *chmixer_pspd;
@@ -2378,7 +2378,7 @@ static int msm_asoc_pcm_new(struct snd_soc_component *component, struct snd_soc_
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name			= DRV_NAME,
-	.pcm_construct    = msm_asoc_pcm_new,
+	.pcm_new    = msm_asoc_pcm_new,
 	.open           	= msm_pcm_open,
 	.close          	= msm_pcm_close,
 	.prepare        	= msm_pcm_prepare,
