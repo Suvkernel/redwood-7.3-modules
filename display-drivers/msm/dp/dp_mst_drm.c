@@ -26,6 +26,7 @@
  * OF THIS SOFTWARE.
  */
 
+#include <drm/drm_atomic_state_helper.h>
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/errno.h>
@@ -952,6 +953,10 @@ static void dp_mst_bridge_post_disable_atomic(struct drm_bridge *bridge,
 }
 
 static const struct drm_bridge_funcs dp_mst_bridge_ops = {
+	/* 7.3 gives every bridge an atomic state: these hooks are mandatory */
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
 	.attach       = dp_mst_bridge_attach,
 	.mode_fixup   = dp_mst_bridge_mode_fixup,
 	.atomic_pre_enable = dp_mst_bridge_pre_enable_atomic,

@@ -4,6 +4,7 @@
  * Copyright (c) 2017-2021, The Linux Foundation. All rights reserved.
  */
 
+#include <drm/drm_atomic_state_helper.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_atomic.h>
 #include <drm/drm_crtc.h>
@@ -338,6 +339,10 @@ static void dp_bridge_post_disable_atomic(struct drm_bridge *bridge,
 }
 
 static const struct drm_bridge_funcs dp_bridge_ops = {
+	/* 7.3 gives every bridge an atomic state: these hooks are mandatory */
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
 	.attach       = dp_bridge_attach,
 	.mode_fixup   = dp_bridge_mode_fixup,
 	.atomic_pre_enable = dp_bridge_pre_enable_atomic,
@@ -852,6 +857,12 @@ int dp_drm_bridge_init(void *data, struct drm_encoder *encoder,
 		goto error;
 	}
 	bridge->drv = drv;
+
+	rc = devm_drm_bridge_add(dev->dev, &bridge->base);
+	if (rc) {
+		DP_ERR("failed to add bridge, rc=%d\n", rc);
+		goto error;
+	}
 
 	rc = drm_bridge_attach(encoder, &bridge->base, NULL, 0);
 	if (rc) {

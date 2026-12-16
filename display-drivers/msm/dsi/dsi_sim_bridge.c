@@ -2,6 +2,7 @@
 /*
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
+#include <drm/drm_atomic_state_helper.h>
 #include <linux/module.h>
 #include <linux/i2c.h>
 #include <linux/of_device.h>
@@ -167,6 +168,10 @@ static void dsi_sim_bridge_post_disable_atomic(struct drm_bridge *bridge,
 }
 
 static const struct drm_bridge_funcs dsi_sim_bridge_funcs = {
+	/* 7.3 gives every bridge an atomic state: these hooks are mandatory */
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
 	.attach = dsi_sim_bridge_attach,
 	.mode_fixup = dsi_sim_bridge_mode_fixup,
 	.mode_set = dsi_sim_bridge_mode_set,
