@@ -80,10 +80,9 @@ struct dma_fence *kgsl_timelines_to_fence_array(struct kgsl_device *device,
 
 	/*
 	 * android18-7.3 dropped signal_on_any from dma_fence_array_create(), so
-	 * a wait-any timeline fence now signals once all of its fences have.
+	 * the array always signals once all of its fences have. The wait ioctl
+	 * handles wait-any itself by waiting on the array's fences.
 	 */
-	if (any)
-		pr_warn_once("kgsl: timeline wait-any falls back to wait-all\n");
 	array = dma_fence_array_create(count, fences,
 		dma_fence_context_alloc(1), 0);
 
@@ -394,6 +393,7 @@ long kgsl_ioctl_timeline_wait(struct kgsl_device_private *dev_priv,
 {
 	struct kgsl_device *device = dev_priv->device;
 	struct kgsl_timeline_wait *param = data;
+	struct dma_fence_array *array;
 	struct dma_fence *fence;
 	unsigned long timeout;
 	signed long ret;
@@ -422,17 +422,26 @@ long kgsl_ioctl_timeline_wait(struct kgsl_device_private *dev_priv,
 
 	trace_kgsl_timeline_wait(param->flags, param->tv_sec, param->tv_nsec);
 
-	/* secs.nsecs to jiffies */
-	if (!timeout)
-		ret = dma_fence_is_signaled(fence) ? 0 : -EBUSY;
-	else {
+	/*
+	 * The fence array only signals once all of its fences have, so wait-any
+	 * waits on the fences in it and returns when the first one signals.
+	 */
+	array = param->flags == KGSL_TIMELINE_WAIT_ANY ?
+		to_dma_fence_array(fence) : NULL;
+
+	if (array)
+		ret = dma_fence_wait_any_timeout(array->fences,
+			array->num_fences, true, timeout, NULL);
+	else if (!timeout)
+		ret = dma_fence_is_signaled(fence) ? 1 : 0;
+	else
 		ret = dma_fence_wait_timeout(fence, true, timeout);
 
-		if (!ret)
-			ret = -ETIMEDOUT;
-		else if (ret > 0)
-			ret = 0;
-	}
+	/* A poll that finds nothing signaled is busy, a real wait timed out */
+	if (!ret)
+		ret = timeout ? -ETIMEDOUT : -EBUSY;
+	else if (ret > 0)
+		ret = 0;
 
 	dma_fence_put(fence);
 
