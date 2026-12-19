@@ -1079,7 +1079,14 @@ static void _sde_kms_drm_check_dpms(struct drm_atomic_commit *old_state,
 		new_mode = _sde_kms_get_blank(crtc->state, connector->state);
 
 		if (old_conn_state->crtc) {
-			old_crtc_state = drm_atomic_get_new_crtc_state(
+			/*
+			 * This runs after drm_atomic_helper_swap_state(), where
+			 * the removed drm_atomic_get_existing_crtc_state() gave
+			 * the old state. The new state made screen off look like
+			 * BLANK -> BLANK, so no BLANK event reached the touch
+			 * driver and double tap to wake never armed.
+			 */
+			old_crtc_state = drm_atomic_get_old_crtc_state(
 				old_state, old_conn_state->crtc);
 
 			old_fps = drm_mode_vrefresh(&old_crtc_state->mode);
