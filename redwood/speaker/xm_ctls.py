@@ -284,4 +284,80 @@ if "/* Configure TDM slots (I2S is represented as no slots) */" in open(c).read(
 
 	/* Configure TDM slots (I2S is represented as no slots) */""")
 
-print("xm_ctls: aw_dev_<ch>_prof, aw_dev_<ch>_switch and the profile attenuation added")
+# 7.x upstream starts the amp synchronously in the DAPM PRE_PMU event, before
+# the ADSP has started the speaker TDM port and its clock, and gives up when it
+# sees no I2S clock about 10 ms later. Right after a call that always failed,
+# so the first sound after a call (the hang-up tone) played on no speaker.
+# Start it from a work item instead, as the 6.x driver did, which runs once
+# the stream is up, and keep retrying for up to a second while it plays.
+sub(h, "\tbool xm_off;\n};", """	bool xm_off;
+	bool xm_want_on;
+	unsigned int xm_start_tries;
+	struct delayed_work xm_start_work;
+};""")
+
+sub(c, """	if (ret != 0)
+		dev_err(aw88261->aw_pa->dev, "start failure (%d)\\n", ret);
+}""", """	if (ret != 0)
+		dev_dbg(aw88261->aw_pa->dev, "start failure (%d)\\n", ret);
+}
+
+/* how often and how long to retry when the I2S clock is not there yet */
+#define AW88261_XM_START_RETRY_MS	50
+#define AW88261_XM_START_TRIES		20
+
+static void aw88261_xm_start_work(struct work_struct *work)
+{
+	struct aw88261 *aw88261 = container_of(to_delayed_work(work),
+			struct aw88261, xm_start_work);
+
+	mutex_lock(&aw88261->lock);
+	if (aw88261->xm_want_on && aw88261->aw_pa->status != AW88261_DEV_PW_ON &&
+	    aw88261->aw_pa->fw_status == AW88261_DEV_FW_OK) {
+		aw88261_start_pa(aw88261);
+		if (aw88261->aw_pa->status == AW88261_DEV_PW_ON)
+			dev_dbg(aw88261->aw_pa->dev, "started after %u retries\\n",
+				aw88261->xm_start_tries + 1);
+		else if (++aw88261->xm_start_tries < AW88261_XM_START_TRIES)
+			schedule_delayed_work(&aw88261->xm_start_work,
+				msecs_to_jiffies(AW88261_XM_START_RETRY_MS));
+		else
+			dev_err(aw88261->aw_pa->dev, "start failure, no I2S clock\\n");
+	}
+	mutex_unlock(&aw88261->lock);
+}
+
+static void aw88261_xm_cancel_start(void *data)
+{
+	struct aw88261 *aw88261 = data;
+
+	cancel_delayed_work_sync(&aw88261->xm_start_work);
+}""")
+
+sub(c, """	case SND_SOC_DAPM_PRE_PMU:
+		aw88261_start(aw88261);
+		break;
+	case SND_SOC_DAPM_POST_PMD:
+		aw88261_dev_stop(aw88261->aw_pa);
+		break;""", """	case SND_SOC_DAPM_PRE_PMU:
+		aw88261->xm_want_on = true;
+		aw88261->xm_start_tries = 0;
+		schedule_delayed_work(&aw88261->xm_start_work, 0);
+		break;
+	case SND_SOC_DAPM_POST_PMD:
+		/* the work takes the lock held here, so don't wait for it */
+		aw88261->xm_want_on = false;
+		cancel_delayed_work(&aw88261->xm_start_work);
+		aw88261_dev_stop(aw88261->aw_pa);
+		break;""")
+
+sub(c, """	snd_soc_dapm_ignore_suspend(dapm, "Speaker_Playback");""",
+    """	INIT_DELAYED_WORK(&aw88261->xm_start_work, aw88261_xm_start_work);
+	ret = devm_add_action_or_reset(component->dev, aw88261_xm_cancel_start,
+				       aw88261);
+	if (ret)
+		return ret;
+
+	snd_soc_dapm_ignore_suspend(dapm, "Speaker_Playback");""")
+
+print("xm_ctls: aw_dev_<ch>_prof, aw_dev_<ch>_switch, the profile attenuation and the start retry added")
