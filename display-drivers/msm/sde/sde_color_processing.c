@@ -222,7 +222,7 @@ static DECLARE_DELAYED_WORK(pcc_override_commit_work,
 void sde_cp_pcc_override_changed(void)
 {
 	atomic_set(&pcc_override_pending, 1);
-	mod_delayed_work(system_unbound_wq, &pcc_override_commit_work,
+	mod_delayed_work(system_dfl_wq, &pcc_override_commit_work,
 			 msecs_to_jiffies(PCC_OVERRIDE_COMMIT_DELAY_MS));
 }
 

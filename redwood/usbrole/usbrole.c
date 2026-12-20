@@ -104,7 +104,7 @@ static int usbrole_psy_changed(struct notifier_block *nb, unsigned long event,
 
 	if (event == PSY_EVENT_PROP_CHANGED && psy->desc->name &&
 	    !strcmp(psy->desc->name, "usb"))
-		mod_delayed_work(system_wq, &work, msecs_to_jiffies(UCSI_GRACE_MS));
+		mod_delayed_work(system_percpu_wq, &work, msecs_to_jiffies(UCSI_GRACE_MS));
 
 	return NOTIFY_OK;
 }

@@ -174,7 +174,7 @@ static void schedule_gc_unlocked(void)
 {
 	if (!READ_ONCE(metis_unloading) &&
 	    (atomic_read(&vip_active_cnt) > 0 || atomic_read(&frame_active_cnt) > 0))
-		mod_delayed_work(system_wq, &metis_gc_work, msecs_to_jiffies(METIS_GC_MS));
+		mod_delayed_work(system_percpu_wq, &metis_gc_work, msecs_to_jiffies(METIS_GC_MS));
 }
 
 static void metis_gc_fn(struct work_struct *w)
