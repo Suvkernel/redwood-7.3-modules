@@ -253,4 +253,35 @@ sub(c, """			aw_dev->volume_desc.init_volume =
 				REG_VAL_TO_DB(read_vol);""", """			aw_dev->volume_desc.init_volume =
 				aw88261_xm_att(aw_dev, REG_VAL_TO_DB(read_vol));""")
 
+# 7.x upstream stopped adding the profile volume (init_volume, which
+# aw88261_xm_att() sets above) to the requested one, and starts the control
+# 22.5 dB down. Add it again and start at no extra attenuation, so the amps
+# play at the tuned level and music_att, receiver_att and the call volume
+# work. The kernel tree may not have the 7.x volume rework.
+if "AW88261_CTL_DEFAULT_VOL;" in open(c).read():
+    sub(c, """	unsigned int volume = min(value, (unsigned int)AW88261_MUTE_VOL);""",
+        """	unsigned int volume = min(value + aw_dev->volume_desc.init_volume,
+				  (unsigned int)AW88261_MUTE_VOL);""")
+    sub(c, "aw_dev->volume_desc.ctl_volume = AW88261_CTL_DEFAULT_VOL;",
+        "aw_dev->volume_desc.ctl_volume = 0;")
+
+# 7.x upstream programs the I2S/TDM format and slots at start from what the
+# machine driver set through set_fmt() and set_tdm_slot(). The lahaina machine
+# driver sets neither, so that turned the 4-slot TDM from the ACF profile into
+# 2-slot I2S, with the V/I feedback slot off: the speaker protection on the
+# ADSP lost its feedback, and loud playback crackled. Until the machine driver
+# sets TDM slots, keep the profile's format and only pick the PLL divider.
+if "/* Configure TDM slots (I2S is represented as no slots) */" in open(c).read():
+    sub(c, """	/* Configure TDM slots (I2S is represented as no slots) */""",
+        """	if (aw88261->tdm_bck_value == AW88261_TDM_BCK_UNSET) {
+		ret = regmap_update_bits(aw_dev->regmap, AW88261_PLLCTRL1_REG,
+				~AW88261_CCO_MUX_MASK, aw88261->cco_mux_value);
+		if (ret)
+			return ret;
+
+		return aw88261_dev_check_pll(aw_dev);
+	}
+
+	/* Configure TDM slots (I2S is represented as no slots) */""")
+
 print("xm_ctls: aw_dev_<ch>_prof, aw_dev_<ch>_switch and the profile attenuation added")
