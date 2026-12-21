@@ -185,15 +185,17 @@ static int dsi_sim_bridge_probe(struct i2c_client *client)
 {
 	struct dsi_sim_bridge *pdata;
 	struct device_node *end_node;
+	int rc;
 
 	if (!client || !client->dev.of_node) {
 		DSI_ERR("invalid input\n");
 		return -EINVAL;
 	}
 
-	pdata = devm_kzalloc(&client->dev, sizeof(struct dsi_sim_bridge), GFP_KERNEL);
-	if (!pdata)
-		return -ENOMEM;
+	pdata = devm_drm_bridge_alloc(&client->dev, struct dsi_sim_bridge, bridge,
+				      &dsi_sim_bridge_funcs);
+	if (IS_ERR(pdata))
+		return PTR_ERR(pdata);
 
 	end_node = of_graph_get_endpoint_by_regs(client->dev.of_node, 0, 0);
 	if (!end_node) {
@@ -216,9 +218,10 @@ static int dsi_sim_bridge_probe(struct i2c_client *client)
 	dev_set_drvdata(&client->dev, pdata);
 
 	pdata->bridge.of_node = client->dev.of_node;
-	pdata->bridge.funcs = &dsi_sim_bridge_funcs;
 
-	drm_bridge_add(&pdata->bridge);
+	rc = devm_drm_bridge_add(&client->dev, &pdata->bridge);
+	if (rc)
+		return rc;
 
 	DSI_DEBUG("DSI sim bridge probed\n");
 
@@ -227,12 +230,6 @@ static int dsi_sim_bridge_probe(struct i2c_client *client)
 
 static void dsi_sim_bridge_remove(struct i2c_client *client)
 {
-	struct dsi_sim_bridge *pdata = i2c_get_clientdata(client);
-
-	if (!pdata)
-		return;
-
-	drm_bridge_remove(&pdata->bridge);
 	DSI_DEBUG("DSI sim bridge removed\n");
 }
 

@@ -1648,10 +1648,8 @@ struct dsi_bridge *dsi_drm_bridge_init(struct dsi_display *display,
 	int rc = 0;
 	struct dsi_bridge *bridge;
 
-	bridge = __devm_drm_bridge_alloc(dev->dev,
-				sizeof(*bridge),
-				offsetof(struct dsi_bridge, base),
-				&dsi_bridge_ops);
+	bridge = devm_drm_bridge_alloc(dev->dev, struct dsi_bridge, base,
+				       &dsi_bridge_ops);
 	if (IS_ERR(bridge)) {
 		rc = PTR_ERR(bridge);
 		DSI_ERR("failed to alloc bridge, rc=%d\n", rc);
@@ -1669,12 +1667,11 @@ struct dsi_bridge *dsi_drm_bridge_init(struct dsi_display *display,
 				DRM_BRIDGE_ATTACH_NO_CONNECTOR);
 	if (rc) {
 		DSI_ERR("failed to attach bridge, rc=%d\n", rc);
-		goto error_free_bridge;
+		goto error;
 	}
 
 	return bridge;
 
-error_free_bridge:
 error:
 	return ERR_PTR(rc);
 }
