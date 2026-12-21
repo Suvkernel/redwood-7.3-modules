@@ -119,7 +119,7 @@ __qdf_dev_set_irq_affinity(uint32_t irnum, struct qdf_cpu_mask *cpmask)
 {
 	int ret;
 
-	ret = irq_set_affinity_hint(irnum, (struct cpumask *)cpmask);
+	ret = irq_set_affinity_and_hint(irnum, (struct cpumask *)cpmask);
 	return qdf_status_from_os_return(ret);
 }
 
