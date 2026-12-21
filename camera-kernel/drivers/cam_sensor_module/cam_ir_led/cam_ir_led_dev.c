@@ -78,13 +78,22 @@ static int32_t cam_pmic_ir_led_release(
 	return rc;
 }
 
+static int cam_ir_led_pwm_off(struct pwm_device *pwm)
+{
+	struct pwm_state state;
+
+	pwm_get_state(pwm, &state);
+	state.enabled = false;
+	return pwm_apply_might_sleep(pwm, &state);
+}
+
 static int32_t cam_pmic_ir_led_off(struct cam_ir_led_ctrl *ictrl)
 {
 	int32_t rc = 0;
 
 	CAM_DBG(CAM_IR_LED, "Enter");
 	if (ictrl->pwm_dev) {
-		pwm_disable(ictrl->pwm_dev);
+		cam_ir_led_pwm_off(ictrl->pwm_dev);
 	} else {
 		CAM_ERR(CAM_IR_LED, "pwm device is null");
 		return -EINVAL;
@@ -128,18 +137,15 @@ static int32_t cam_pmic_ir_led_on(
 	struct cam_ir_led_ctrl *ictrl,
 	struct cam_ir_led_set_on_off *ir_led_data)
 {
+	struct pwm_state state;
 	int rc;
 
 	if (ictrl->pwm_dev) {
-		rc = pwm_config(ictrl->pwm_dev,
-			ir_led_data->pwm_duty_on_ns,
-			ir_led_data->pwm_period_ns);
-		if (rc) {
-			CAM_ERR(CAM_IR_LED, "PWM config failed (%d)", rc);
-			return rc;
-		}
-
-		rc = pwm_enable(ictrl->pwm_dev);
+		pwm_get_state(ictrl->pwm_dev, &state);
+		state.period = ir_led_data->pwm_period_ns;
+		state.duty_cycle = ir_led_data->pwm_duty_on_ns;
+		state.enabled = true;
+		rc = pwm_apply_might_sleep(ictrl->pwm_dev, &state);
 		CAM_DBG(CAM_IR_LED, "enabled=%d, period=%llu, duty_cycle=%llu",
 			ictrl->pwm_dev->state.enabled,
 			ictrl->pwm_dev->state.period,
@@ -218,7 +224,7 @@ static int32_t cam_pmic_ir_cut_on(
 
     if (ictrl->ir_led_state == CAM_IR_LED_STATE_ON) {
         if (ictrl->pwm_dev)
-            pwm_disable(ictrl->pwm_dev);
+            cam_ir_led_pwm_off(ictrl->pwm_dev);
     }
 
     rc = gpiod_direction_output_raw(
