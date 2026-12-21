@@ -22,24 +22,9 @@
 #include "dsi_hfi.h"
 #include "sde_color_processing.h"
 
-/*
- * android18-7.3 made drm_panel_init() static: panels must come from
- * devm_drm_panel_alloc(). The DSI panel is embedded in struct dsi_panel, so
- * set it up the same way here. container stays NULL and the extra reference
- * is never dropped, so the refcount never frees the embedding struct.
- */
-static void dsi_drm_panel_init(struct drm_panel *panel, struct device *dev,
-		const struct drm_panel_funcs *funcs, int connector_type)
-{
-	INIT_LIST_HEAD(&panel->list);
-	INIT_LIST_HEAD(&panel->followers);
-	mutex_init(&panel->follower_lock);
-	panel->dev = dev;
-	panel->funcs = funcs;
-	panel->connector_type = connector_type;
-	panel->container = NULL;
-	kref_init(&panel->refcount);
-}
+/* The panel is driven through dsi_panel_*(), not through the drm_panel hooks */
+static const struct drm_panel_funcs dsi_drm_panel_funcs = {
+};
 
 #if IS_ENABLED(CONFIG_ISL97900_LED)
 #include <misc/isl97900_led.h>
@@ -5000,9 +4985,11 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 	const char *panel_physical_type;
 	int rc = 0;
 
-	panel = kzalloc(sizeof(*panel), GFP_KERNEL);
-	if (!panel)
-		return ERR_PTR(-ENOMEM);
+	/* Refcounted: consumers from of_drm_find_panel() can outlive the display */
+	panel = devm_drm_panel_alloc(parent, struct dsi_panel, drm_panel,
+				     &dsi_drm_panel_funcs, DRM_MODE_CONNECTOR_DSI);
+	if (IS_ERR(panel))
+		return panel;
 
 	dsi_panel_setup_vm_ops(panel, trusted_vm_env);
 
@@ -5130,9 +5117,9 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 	panel->power_mode = SDE_MODE_DPMS_OFF;
 	atomic_set(&panel->esd_recovery_pending, 0);
 	atomic_set(&panel->ssr_in_progress, 0);
-	dsi_drm_panel_init(&panel->drm_panel, &panel->mipi_device.dev,
-			NULL, DRM_MODE_CONNECTOR_DSI);
+	/* Lookups match the panel node, not the display node that owns the memory */
 	panel->mipi_device.dev.of_node = of_node;
+	panel->drm_panel.dev = &panel->mipi_device.dev;
 
 	drm_panel_add(&panel->drm_panel);
 
@@ -5140,7 +5127,6 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 
 	return panel;
 error:
-	kfree(panel);
 	return ERR_PTR(rc);
 }
 
@@ -5152,7 +5138,7 @@ void dsi_panel_put(struct dsi_panel *panel)
 	dsi_panel_esd_config_deinit(&panel->esd_config);
 
 	kfree(panel->avr_caps.avr_step_fps_list);
-	kfree(panel);
+	panel->avr_caps.avr_step_fps_list = NULL;
 }
 
 int dsi_panel_drv_init(struct dsi_panel *panel,
