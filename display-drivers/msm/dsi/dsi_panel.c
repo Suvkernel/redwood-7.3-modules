@@ -868,6 +868,7 @@ static int dsi_panel_update_pwm_backlight(struct dsi_panel *panel,
 	int rc = 0;
 	u32 duty = 0;
 	u32 period_ns = 0;
+	struct pwm_state state;
 	struct dsi_backlight_config *bl;
 
 	if (!panel) {
@@ -885,32 +886,20 @@ static int dsi_panel_update_pwm_backlight(struct dsi_panel *panel,
 	duty = bl_lvl * period_ns;
 	duty /= bl->bl_max_level;
 
-	rc = pwm_config(bl->pwm_bl, duty, period_ns);
+	pwm_get_state(bl->pwm_bl, &state);
+	state.period = period_ns;
+	state.duty_cycle = duty;
+	state.enabled = bl_lvl != 0;
+
+	rc = pwm_apply_might_sleep(bl->pwm_bl, &state);
 	if (rc) {
-		DSI_ERR("[%s] failed to change pwm config, rc=%d\n", panel->name,
+		DSI_ERR("[%s] failed to apply pwm state, rc=%d\n", panel->name,
 			rc);
-		goto error;
+		return rc;
 	}
 
-	if (bl_lvl == 0 && bl->pwm_enabled) {
-		pwm_disable(bl->pwm_bl);
-		bl->pwm_enabled = false;
-		return 0;
-	}
-
-	if (bl_lvl != 0 && !bl->pwm_enabled) {
-		rc = pwm_enable(bl->pwm_bl);
-		if (rc) {
-			DSI_ERR("[%s] failed to enable pwm, rc=%d\n", panel->name,
-				rc);
-			goto error;
-		}
-
-		bl->pwm_enabled = true;
-	}
-
-error:
-	return rc;
+	bl->pwm_enabled = state.enabled;
+	return 0;
 }
 
 int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
