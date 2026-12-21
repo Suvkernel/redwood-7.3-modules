@@ -5,7 +5,7 @@
 
 #include <linux/slab.h>
 #include <linux/spinlock.h>
-#include <linux/interrupt.h>
+#include <linux/workqueue.h>
 #include <linux/list.h>
 #include <linux/ratelimit.h>
 #include "cam_tasklet_util.h"
@@ -22,7 +22,7 @@
 
 #define CAM_TASKLETQ_SIZE                          256
 
-static void cam_tasklet_action(unsigned long data);
+static void cam_tasklet_action(struct work_struct *work);
 
 /**
  * struct cam_tasklet_queue_cmd:
@@ -54,7 +54,7 @@ struct cam_tasklet_queue_cmd {
  * @index:                  Instance id for the tasklet
  * @tasklet_lock:           Spin lock
  * @tasklet_active:         Atomic variable to control tasklet state
- * @tasklet:                Tasklet structure used to schedule bottom half
+ * @work:                   BH work used to schedule bottom half
  * @free_cmd_list:          List of free tasklet queue cmd for use
  * @used_cmd_list:          List of used tasklet queue cmd
  * @cmd_queue:              Array of tasklet cmd for storage
@@ -66,7 +66,7 @@ struct cam_tasklet_info {
 	uint32_t                           index;
 	spinlock_t                         tasklet_lock;
 	atomic_t                           tasklet_active;
-	struct tasklet_struct              tasklet;
+	struct work_struct                 work;
 
 	struct list_head                   free_cmd_list;
 	struct list_head                   used_cmd_list;
@@ -224,7 +224,7 @@ void cam_tasklet_enqueue_cmd(
 	list_add_tail(&tasklet_cmd->list,
 		&tasklet->used_cmd_list);
 	spin_unlock_irqrestore(&tasklet->tasklet_lock, flags);
-	tasklet_hi_schedule(&tasklet->tasklet);
+	queue_work(system_bh_highpri_wq, &tasklet->work);
 }
 
 int cam_tasklet_init(
@@ -254,9 +254,8 @@ int cam_tasklet_init(
 		list_add_tail(&tasklet->cmd_queue[i].list,
 			&tasklet->free_cmd_list);
 	}
-	tasklet_init(&tasklet->tasklet, cam_tasklet_action,
-		(unsigned long)tasklet);
-	tasklet_disable(&tasklet->tasklet);
+	INIT_WORK(&tasklet->work, cam_tasklet_action);
+	disable_work_sync(&tasklet->work);
 
 	*tasklet_info = tasklet;
 
@@ -269,8 +268,7 @@ void cam_tasklet_deinit(void    **tasklet_info)
 
 	if (atomic_read(&tasklet->tasklet_active)) {
 		atomic_set(&tasklet->tasklet_active, 0);
-		tasklet_kill(&tasklet->tasklet);
-		tasklet_disable(&tasklet->tasklet);
+		disable_work_sync(&tasklet->work);
 	}
 	kfree(tasklet);
 	*tasklet_info = NULL;
@@ -278,7 +276,7 @@ void cam_tasklet_deinit(void    **tasklet_info)
 
 static inline void cam_tasklet_flush(struct cam_tasklet_info *tasklet_info)
 {
-	cam_tasklet_action((unsigned long) tasklet_info);
+	cam_tasklet_action(&tasklet_info->work);
 }
 
 int cam_tasklet_start(void  *tasklet_info)
@@ -301,7 +299,12 @@ int cam_tasklet_start(void  *tasklet_info)
 
 	atomic_set(&tasklet->tasklet_active, 1);
 
-	tasklet_enable(&tasklet->tasklet);
+	/*
+	 * Unlike a disabled tasklet, a disabled work drops what is queued on
+	 * it. Queue it once here so that a command enqueued since the state
+	 * went active is not left waiting for the next one.
+	 */
+	enable_and_queue_work(system_bh_highpri_wq, &tasklet->work);
 
 	return 0;
 }
@@ -314,8 +317,7 @@ void cam_tasklet_stop(void  *tasklet_info)
 		return;
 
 	atomic_set(&tasklet->tasklet_active, 0);
-	tasklet_kill(&tasklet->tasklet);
-	tasklet_disable(&tasklet->tasklet);
+	disable_work_sync(&tasklet->work);
 	cam_tasklet_flush(tasklet);
 }
 
@@ -325,17 +327,16 @@ void cam_tasklet_stop(void  *tasklet_info)
  * @brief:              Process function that will be called  when tasklet runs
  *                      on CPU
  *
- * @data:               Tasklet Info structure that is passed in tasklet_init
+ * @work:               BH work embedded in the tasklet info structure
  *
  * @return:             Void
  */
-static void cam_tasklet_action(unsigned long data)
+static void cam_tasklet_action(struct work_struct *work)
 {
-	struct cam_tasklet_info          *tasklet_info = NULL;
+	struct cam_tasklet_info          *tasklet_info =
+		from_work(tasklet_info, work, work);
 	struct cam_tasklet_queue_cmd     *tasklet_cmd = NULL;
 	ktime_t                           curr_time;
-
-	tasklet_info = (struct cam_tasklet_info *)data;
 
 	while (!cam_tasklet_dequeue_cmd(tasklet_info, &tasklet_cmd)) {
 		cam_common_util_thread_switch_delay_detect(
