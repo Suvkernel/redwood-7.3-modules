@@ -14,8 +14,6 @@
 #include <linux/kthread.h>
 #include <linux/bitops.h>
 #include <linux/clk.h>
-#include <linux/gpio.h>
-#include <linux/of_gpio.h>
 #include <linux/pm_runtime.h>
 #include <linux/of.h>
 #include <soc/soundwire.h>
@@ -4109,27 +4107,14 @@ static int swrm_device_down(struct device *dev)
 int swrm_register_wake_irq(struct swr_mstr_ctrl *swrm)
 {
 	int ret = 0;
-	int irq, dir_apps_irq, wake_irq;
+	int wake_irq;
 
 	if (!swrm->ipc_wakeup) {
-		irq = of_get_named_gpio(swrm->dev->of_node,
-					"qcom,swr-wakeup-irq", 0);
-		if (gpio_is_valid(irq)) {
-			wake_irq = gpio_to_irq(irq);
-			if (wake_irq < 0) {
-				dev_err_ratelimited(swrm->dev,
-					"Unable to configure irq\n");
-				return wake_irq;
-			}
-		} else {
-			dir_apps_irq = platform_get_irq_byname(swrm->pdev,
-							"swr_wake_irq");
-			if (dir_apps_irq < 0) {
-				dev_err_ratelimited(swrm->dev,
-					"TLMM connect gpio not found\n");
-				return -EINVAL;
-			}
-			wake_irq = dir_apps_irq;
+		wake_irq = platform_get_irq_byname(swrm->pdev, "swr_wake_irq");
+		if (wake_irq < 0) {
+			dev_err_ratelimited(swrm->dev,
+				"swr_wake_irq not found\n");
+			return -EINVAL;
 		}
 		ret = request_threaded_irq(wake_irq, NULL,
 					   swrm_wakeup_interrupt,
