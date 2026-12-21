@@ -6,7 +6,7 @@
 #include <linux/clk.h>
 #include <linux/delay.h>
 #include <linux/of.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/pinctrl/qcom-pinctrl.h>
 #include <linux/regulator/consumer.h>
@@ -92,9 +92,8 @@ static struct icnss_clk_cfg icnss_adrestea_clk_list[] = {
 #define ICNSS_2P2_EXT_REGULATOR                          "vdd-2p2-ext"
 #define MAX_PROP_SIZE					32
 
-#define SW_CTRL_GPIO			"pin_sw-ctrl-gpio"
-#define WLAN_EN_GPIO			"pin_wlan-en-gpio"
-#define BT_EN_GPIO			"pin_bt-en-gpio"
+#define WLAN_EN_GPIO			"pin_wlan-en"
+#define BT_EN_GPIO			"pin_bt-en"
 #define PIN_CTRL			"pin-ctrl-support"
 #define WLAN_EN_ACTIVE			"wlan_en_active"
 #define WLAN_EN_SLEEP			"wlan_en_sleep"
@@ -705,14 +704,21 @@ int icnss_get_pinctrl(struct icnss_priv *priv)
 	dev = &priv->pdev->dev;
 	pinctrl_info = &priv->pinctrl_info;
 
-	pinctrl_info->sw_ctrl_gpio = of_get_named_gpio(dev->of_node, SW_CTRL_GPIO, 0);
-	icnss_pr_dbg("Switch control GPIO: %d\n", pinctrl_info->sw_ctrl_gpio);
+	pinctrl_info->wlan_en_gpio = devm_gpiod_get_optional(dev, WLAN_EN_GPIO,
+							     GPIOD_ASIS);
+	if (IS_ERR(pinctrl_info->wlan_en_gpio)) {
+		icnss_pr_err("Failed to get WLAN_EN GPIO, err = %ld\n",
+			     PTR_ERR(pinctrl_info->wlan_en_gpio));
+		pinctrl_info->wlan_en_gpio = NULL;
+	}
 
-	pinctrl_info->wlan_en_gpio = of_get_named_gpio(dev->of_node, WLAN_EN_GPIO, 0);
-	icnss_pr_dbg("WLAN_EN GPIO: %d\n", pinctrl_info->wlan_en_gpio);
-
-	pinctrl_info->bt_en_gpio = of_get_named_gpio(dev->of_node, BT_EN_GPIO, 0);
-	icnss_pr_dbg("BT_EN GPIO: %d\n", pinctrl_info->bt_en_gpio);
+	pinctrl_info->bt_en_gpio = devm_gpiod_get_optional(dev, BT_EN_GPIO,
+							   GPIOD_ASIS);
+	if (IS_ERR(pinctrl_info->bt_en_gpio)) {
+		icnss_pr_err("Failed to get BT_EN GPIO, err = %ld\n",
+			     PTR_ERR(pinctrl_info->bt_en_gpio));
+		pinctrl_info->bt_en_gpio = NULL;
+	}
 
 	if (of_property_read_bool(dev->of_node, PIN_CTRL)) {
 		pinctrl_info->pinctrl = devm_pinctrl_get(dev);
@@ -828,7 +834,7 @@ int icnss_select_pinctrl_state(struct icnss_priv *plat_priv, bool state)
 		}
 	}
 
-	icnss_pr_info("WLAN_EN Value: %d\n", gpio_get_value(pinctrl_info->wlan_en_gpio));
+	icnss_pr_info("WLAN_EN Value: %d\n", gpiod_get_raw_value(pinctrl_info->wlan_en_gpio));
 	icnss_pr_info("%s WLAN_EN GPIO successfully\n", state ? "Assert" : "De-assert");
 
 	return 0;

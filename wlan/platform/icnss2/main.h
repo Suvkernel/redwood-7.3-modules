@@ -262,9 +262,8 @@ struct icnss_pinctrl_info {
 	struct pinctrl_state *sw_ctrl;
 	struct pinctrl_state *wlan_en_active;
 	struct pinctrl_state *wlan_en_sleep;
-	int wlan_en_gpio;
-	int sw_ctrl_gpio;
-	int bt_en_gpio;
+	struct gpio_desc *wlan_en_gpio;
+	struct gpio_desc *bt_en_gpio;
 };
 
 struct icnss_fw_mem {

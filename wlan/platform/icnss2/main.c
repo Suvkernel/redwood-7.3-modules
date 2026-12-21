@@ -31,7 +31,7 @@
 #include <linux/etherdevice.h>
 #include <linux/of.h>
 #include <linux/of_irq.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/pm_runtime.h>
 #include <linux/soc/qcom/qmi.h>
 #include <linux/sysfs.h>
@@ -3282,7 +3282,7 @@ static int icnss_wpss_notifier_nb(struct notifier_block *nb,
 			    priv->device_id == WCN8750_DEVICE_ID) {
 
 				if (priv->pinctrl_info.wlan_en_gpio) {
-					gpio_val = gpio_get_value(priv->pinctrl_info.wlan_en_gpio);
+					gpio_val = gpiod_get_raw_value(priv->pinctrl_info.wlan_en_gpio);
 					icnss_pr_info("WLAN_EN Value: %d\n", gpio_val);
 
 					if (gpio_val > 0) {
@@ -6456,7 +6456,8 @@ static void icnss_direct_link_remove(struct platform_device *pdev)
 static int icnss_probe(struct platform_device *pdev)
 {
 	int ret = 0;
-	int bt_en_gpio, bt_en_gpio_val;
+	struct gpio_desc *bt_en_gpio;
+	int bt_en_gpio_val;
 	const char *device_name;
 	struct device *dev = &pdev->dev;
 	struct icnss_priv *priv;
@@ -6511,15 +6512,15 @@ static int icnss_probe(struct platform_device *pdev)
 		goto out_reset_drvdata;
 
 	if (priv->device_id == WCN7750_DEVICE_ID &&
-	    gpio_is_valid(priv->pinctrl_info.bt_en_gpio)) {
+	    priv->pinctrl_info.bt_en_gpio) {
 		bt_en_gpio = priv->pinctrl_info.bt_en_gpio;
-		bt_en_gpio_val = gpio_get_value(bt_en_gpio);
-		ret = gpio_direction_output(bt_en_gpio, 0);
-		icnss_pr_info("BT_EN GPIO(%d) before: %d after: %d\n",
-			     bt_en_gpio, bt_en_gpio_val, gpio_get_value(bt_en_gpio));
+		bt_en_gpio_val = gpiod_get_raw_value(bt_en_gpio);
+		ret = gpiod_direction_output_raw(bt_en_gpio, 0);
+		icnss_pr_info("BT_EN GPIO before: %d after: %d\n",
+			     bt_en_gpio_val, gpiod_get_raw_value(bt_en_gpio));
 		if (ret)
-			icnss_pr_err("Failed to reset BT_EN GPIO(%d), err = %d\n",
-				     bt_en_gpio, ret);
+			icnss_pr_err("Failed to reset BT_EN GPIO, err = %d\n",
+				     ret);
 		ret = 0;
 	}
 
