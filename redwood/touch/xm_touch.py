@@ -7,6 +7,8 @@
 # - 240/480 Hz report rate (cmd 0xc0, sysfs switch_report_rate)
 # - game mode and touch tuning (cmds 0x17 / 0x18) through xiaomi_touch modes,
 #   and game mode alone from sysfs (game_mode)
+# - both sysfs nodes again at the path without the GENI wrapper, for ROMs that
+#   were built for it
 # - palm detection (cmd 0x70, large-touch flag -> update_palm_sensor_value)
 # - charger state sent to the IC (cmd 0xaf) from a power_supply notifier
 # Build with xiaomi_touch's Module.symvers in KBUILD_EXTRA_SYMBOLS.
@@ -834,7 +836,148 @@ static const struct bin_attribute *const goodix_berlin_bin_attrs[] = {
 static const struct attribute_group goodix_berlin_attr_group = {
 \t.attrs = goodix_berlin_attrs,
 \t.bin_attrs = goodix_berlin_bin_attrs,
-};""",
+};
+
+/*
+ * The SPI controller is a child of its GENI wrapper here, while ROMs look for
+ * the nodes at soc/<ctrl>/spi_master/spiN/spiN.M, without the wrapper. A
+ * symlink is not enough for them: SELinux labels sysfs by the real path, and
+ * ueventd sets the owner by it. So have a real directory at that path, with
+ * the owner the ROM would have set. The report rate reads back as 0 or 1
+ * there, which is what the touch HAL compares it with.
+ */
+#define GOODIX_BERLIN_AID_SYSTEM\t\t1000
+
+struct goodix_berlin_compat {
+\tstruct kobject kobj;
+\tstruct kobject *dirs[3];
+\tstruct goodix_berlin_core *cd;
+};
+
+static struct goodix_berlin_core *goodix_berlin_compat_cd(struct kobject *kobj)
+{
+\treturn container_of(kobj, struct goodix_berlin_compat, kobj)->cd;
+}
+
+static ssize_t compat_rate_show(struct kobject *kobj,
+\t\t\t\tstruct kobj_attribute *attr, char *buf)
+{
+\tstruct goodix_berlin_core *cd = goodix_berlin_compat_cd(kobj);
+
+\treturn sysfs_emit(buf, "%d\\n", READ_ONCE(cd->report_rate));
+}
+
+static ssize_t compat_rate_store(struct kobject *kobj,
+\t\t\t\t struct kobj_attribute *attr,
+\t\t\t\t const char *buf, size_t count)
+{
+\treturn switch_report_rate_store(goodix_berlin_compat_cd(kobj)->dev,
+\t\t\t\t\tNULL, buf, count);
+}
+
+static ssize_t compat_game_show(struct kobject *kobj,
+\t\t\t\tstruct kobj_attribute *attr, char *buf)
+{
+\treturn game_mode_show(goodix_berlin_compat_cd(kobj)->dev, NULL, buf);
+}
+
+static ssize_t compat_game_store(struct kobject *kobj,
+\t\t\t\t struct kobj_attribute *attr,
+\t\t\t\t const char *buf, size_t count)
+{
+\treturn game_mode_store(goodix_berlin_compat_cd(kobj)->dev,
+\t\t\t       NULL, buf, count);
+}
+
+static struct kobj_attribute compat_rate_attr =
+\t__ATTR(switch_report_rate, 0664, compat_rate_show, compat_rate_store);
+static struct kobj_attribute compat_game_attr =
+\t__ATTR(game_mode, 0664, compat_game_show, compat_game_store);
+
+static struct attribute *goodix_berlin_compat_attrs[] = {
+\t&compat_rate_attr.attr,
+\t&compat_game_attr.attr,
+\tNULL,
+};
+ATTRIBUTE_GROUPS(goodix_berlin_compat);
+
+static void goodix_berlin_compat_release(struct kobject *kobj)
+{
+\tkfree(container_of(kobj, struct goodix_berlin_compat, kobj));
+}
+
+static void goodix_berlin_compat_ownership(const struct kobject *kobj,
+\t\t\t\t\t   kuid_t *uid, kgid_t *gid)
+{
+\t*uid = KUIDT_INIT(GOODIX_BERLIN_AID_SYSTEM);
+\t*gid = KGIDT_INIT(GOODIX_BERLIN_AID_SYSTEM);
+}
+
+static const struct kobj_type goodix_berlin_compat_ktype = {
+\t.sysfs_ops = &kobj_sysfs_ops,
+\t.default_groups = goodix_berlin_compat_groups,
+\t.release = goodix_berlin_compat_release,
+\t.get_ownership = goodix_berlin_compat_ownership,
+};
+
+static void goodix_berlin_compat_remove(void *data)
+{
+\tstruct goodix_berlin_compat *compat = data;
+\tstruct kobject *dirs[ARRAY_SIZE(compat->dirs)];
+\tint i;
+
+\tmemcpy(dirs, compat->dirs, sizeof(dirs));
+\tkobject_put(&compat->kobj);
+\tfor (i = ARRAY_SIZE(dirs) - 1; i >= 0; i--)
+\t\tkobject_put(dirs[i]);
+}
+
+/* The nodes work without this path, so a failure only leaves it out */
+static void goodix_berlin_compat_add(struct goodix_berlin_core *cd)
+{
+\tstruct device *master = cd->dev->parent;
+\tstruct device *ctrl = master ? master->parent : NULL;
+\tstruct device *wrapper = ctrl ? ctrl->parent : NULL;
+\tstruct device *soc = wrapper ? wrapper->parent : NULL;
+\tstruct goodix_berlin_compat *compat;
+\tstruct kobject *parent;
+\tconst char *names[3];
+\tint i;
+
+\tif (!soc || !master->class || !dev_is_platform(ctrl) ||
+\t    !dev_is_platform(wrapper) || !dev_is_platform(soc))
+\t\treturn;
+
+\tcompat = kzalloc(sizeof(*compat), GFP_KERNEL);
+\tif (!compat)
+\t\treturn;
+
+\tcompat->cd = cd;
+\tkobject_init(&compat->kobj, &goodix_berlin_compat_ktype);
+
+\tnames[0] = dev_name(ctrl);
+\tnames[1] = master->class->name;
+\tnames[2] = dev_name(master);
+\tparent = &soc->kobj;
+\tfor (i = 0; i < ARRAY_SIZE(names); i++) {
+\t\tcompat->dirs[i] = kobject_create_and_add(names[i], parent);
+\t\tif (!compat->dirs[i])
+\t\t\tgoto err;
+\t\tparent = compat->dirs[i];
+\t}
+
+\tif (kobject_add(&compat->kobj, parent, "%s", dev_name(cd->dev)))
+\t\tgoto err;
+
+\tif (devm_add_action_or_reset(cd->dev, goodix_berlin_compat_remove,
+\t\t\t\t     compat))
+\t\tdev_warn(cd->dev, "no sysfs nodes at the old path\\n");
+\treturn;
+
+err:
+\tgoodix_berlin_compat_remove(compat);
+\tdev_warn(cd->dev, "no sysfs nodes at the old path\\n");
+}""",
 )
 
 sub(
@@ -888,6 +1031,7 @@ sub(
 \t\treturn error;
 \tschedule_delayed_work(&cd->panel_work, 0);
 \tschedule_work(&cd->charger_work);
+\tgoodix_berlin_compat_add(cd);
 
 \tdev_dbg(dev, "Goodix Berlin %s Touchscreen Controller",""",
 )
