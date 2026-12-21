@@ -54,7 +54,6 @@
 /* Consecutive SOC wake request failures to trigger recovery */
 #define ICNSS_SOC_WAKE_RECOVERY_COUNT 5
 
-#define from_timer timer_container_of
 
 extern uint64_t dynamic_feature_mask;
 

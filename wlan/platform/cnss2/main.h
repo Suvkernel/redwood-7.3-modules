@@ -835,7 +835,6 @@ struct cnss_plat_data {
 	enum cnss_power_ctrl_mode pwr_ctrl_mode;
 };
 
-#define from_timer timer_container_of
 
 #if IS_ENABLED(CONFIG_ARCH_QCOM)
 static inline u64 cnss_get_host_timestamp(struct cnss_plat_data *plat_priv)
