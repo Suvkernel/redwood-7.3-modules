@@ -391,13 +391,10 @@ int hif_ipci_bus_resume_noirq(struct hif_softc *scn)
 
 void hif_ipci_disable_isr(struct hif_softc *scn)
 {
-	struct hif_ipci_softc *sc = HIF_GET_IPCI_SOFTC(scn);
-
 	hif_exec_kill(&scn->osc);
 	hif_nointrs(scn);
-	/* Cancel the pending tasklet */
+	/* Cancel the pending copy engine work */
 	ce_tasklet_kill(scn);
-	tasklet_kill(&sc->intr_tq);
 	qdf_atomic_set(&scn->active_tasklet_cnt, 0);
 	qdf_atomic_set(&scn->active_grp_tasklet_cnt, 0);
 }

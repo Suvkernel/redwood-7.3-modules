@@ -143,14 +143,14 @@ struct HIF_CE_pipe_info {
 /**
  * struct ce_tasklet_entry
  *
- * @intr_tq: intr_tq
+ * @intr_work: BH work servicing the copy engine
  * @ce_id: ce_id
  * @inited: inited
  * @hif_ce_state: hif_ce_state
  * @from_irq: from_irq
  */
 struct ce_tasklet_entry {
-	struct tasklet_struct intr_tq;
+	struct work_struct intr_work;
 	enum ce_id_type ce_id;
 	bool inited;
 	bool hi_tasklet_ce;

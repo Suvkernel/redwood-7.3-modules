@@ -23,6 +23,7 @@
 #include <hif.h>
 #include <hif_irq_affinity.h>
 #include <linux/cpumask.h>
+#include <linux/workqueue.h>
 /*Number of buckets for latency*/
 #define HIF_SCHED_LATENCY_BUCKETS 8
 
@@ -119,13 +120,13 @@ struct hif_exec_context {
 };
 
 /**
- * struct hif_tasklet_exec_context - exec_context for tasklets
+ * struct hif_tasklet_exec_context - exec_context for BH work
  * @exec_ctx: inherited data type
- * @tasklet: tasklet structure for scheduling
+ * @work: BH work for scheduling
  */
 struct hif_tasklet_exec_context {
 	struct hif_exec_context exec_ctx;
-	struct tasklet_struct tasklet;
+	struct work_struct work;
 };
 
 /**

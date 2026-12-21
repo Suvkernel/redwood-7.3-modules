@@ -52,7 +52,7 @@ typedef struct {
  * @arg: pointer to argument
  */
 typedef struct {
-	struct tasklet_struct bh;
+	struct work_struct bh;
 	qdf_defer_fn_t fn;
 	void *arg;
 } __qdf_bh_t;
@@ -79,7 +79,7 @@ void __qdf_defer_func(struct work_struct *work);
  *
  * Return: none
  */
-void __qdf_bh_func(unsigned long arg);
+void __qdf_bh_func(struct work_struct *work);
 
 /**
  * __qdf_init_work - Initialize a work/task queue, This runs in non-interrupt
@@ -223,7 +223,7 @@ static inline void __qdf_init_bh(__qdf_bh_t *bh, qdf_defer_fn_t func, void *arg)
 {
 	bh->fn = func;
 	bh->arg = arg;
-	tasklet_init(&bh->bh, __qdf_bh_func, (unsigned long)bh);
+	INIT_WORK(&bh->bh, __qdf_bh_func);
 }
 
 /**
@@ -234,7 +234,7 @@ static inline void __qdf_init_bh(__qdf_bh_t *bh, qdf_defer_fn_t func, void *arg)
  */
 static inline void __qdf_sched_bh(__qdf_bh_t *bh)
 {
-	tasklet_schedule(&bh->bh);
+	queue_work(system_bh_wq, &bh->bh);
 }
 
 /**
@@ -258,7 +258,7 @@ static inline QDF_STATUS __qdf_disable_work(__qdf_work_t *work)
  */
 static inline void __qdf_disable_bh(__qdf_bh_t *bh)
 {
-	tasklet_kill(&bh->bh);
+	cancel_work_sync(&bh->bh);
 }
 
 #endif /*_I_QDF_DEFER_H*/

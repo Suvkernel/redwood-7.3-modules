@@ -43,9 +43,9 @@ void __qdf_defer_func(struct work_struct *work)
 }
 qdf_export_symbol(__qdf_defer_func);
 
-void __qdf_bh_func(unsigned long arg)
+void __qdf_bh_func(struct work_struct *work)
 {
-	__qdf_bh_t *ctx = (__qdf_bh_t *)arg;
+	__qdf_bh_t *ctx = container_of(work, __qdf_bh_t, bh);
 
 	if (!ctx->fn) {
 		QDF_TRACE(QDF_MODULE_ID_QDF, QDF_TRACE_LEVEL_ERROR,

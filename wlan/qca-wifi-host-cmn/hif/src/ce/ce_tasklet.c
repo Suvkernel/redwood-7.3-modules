@@ -20,6 +20,7 @@
 #include <linux/pci.h>
 #include <linux/slab.h>
 #include <linux/interrupt.h>
+#include <linux/workqueue.h>
 #include <linux/if_arp.h>
 #include "qdf_lock.h"
 #include "qdf_types.h"
@@ -58,9 +59,9 @@ struct tasklet_work {
 static inline void ce_tasklet_schedule(struct ce_tasklet_entry *tasklet_entry)
 {
 	if (tasklet_entry->hi_tasklet_ce)
-		tasklet_hi_schedule(&tasklet_entry->intr_tq);
+		queue_work(system_bh_highpri_wq, &tasklet_entry->intr_work);
 	else
-		tasklet_schedule(&tasklet_entry->intr_tq);
+		queue_work(system_bh_wq, &tasklet_entry->intr_work);
 }
 
 /**
@@ -384,10 +385,10 @@ void hif_latency_detect_tasklet_exec(
  *
  * Return: N/A
  */
-static void ce_tasklet(unsigned long data)
+static void ce_tasklet(struct work_struct *work)
 {
 	struct ce_tasklet_entry *tasklet_entry =
-		(struct ce_tasklet_entry *)data;
+		from_work(tasklet_entry, work, intr_work);
 	struct HIF_CE_state *hif_ce_state = tasklet_entry->hif_ce_state;
 	struct hif_softc *scn = HIF_GET_SOFTC(hif_ce_state);
 	struct CE_state *CE_state = scn->ce_id_to_state[tasklet_entry->ce_id];
@@ -414,8 +415,7 @@ static void ce_tasklet(unsigned long data)
 		 * Enable the interrupt only when there is no pending frames in
 		 * any of the Copy Engine pipes.
 		 */
-		if (test_bit(TASKLET_STATE_SCHED,
-			     &tasklet_entry->intr_tq.state)) {
+		if (work_pending(&tasklet_entry->intr_work)) {
 			hif_info("ce_id%d tasklet was scheduled, return",
 				 tasklet_entry->ce_id);
 			qdf_atomic_dec(&scn->active_tasklet_cnt);
@@ -475,9 +475,8 @@ void ce_tasklet_init(struct HIF_CE_state *hif_ce_state, uint32_t mask)
 			else
 				hif_ce_state->tasklets[i].hi_tasklet_ce = false;
 
-			tasklet_init(&hif_ce_state->tasklets[i].intr_tq,
-				ce_tasklet,
-				(unsigned long)&hif_ce_state->tasklets[i]);
+			INIT_WORK(&hif_ce_state->tasklets[i].intr_work,
+				  ce_tasklet);
 		}
 	}
 }
@@ -497,15 +496,12 @@ void ce_tasklet_kill(struct hif_softc *scn)
 		if (hif_ce_state->tasklets[i].inited) {
 			hif_ce_state->tasklets[i].inited = false;
 			/*
-			 * Cancel the tasklet work before tasklet_disable
-			 * to avoid race between tasklet_schedule and
-			 * tasklet_kill. Here cancel_work_sync() won't
-			 * return before reschedule_ce_tasklet_work_handler()
-			 * completes. Even if tasklet_schedule() happens
-			 * tasklet_disable() will take care of that.
+			 * Cancel the reschedule work before the BH work it
+			 * queues, so that it cannot queue it again once
+			 * the BH work has been cancelled.
 			 */
 			qdf_cancel_work(&tasklet_workers[i].reg_work);
-			tasklet_kill(&hif_ce_state->tasklets[i].intr_tq);
+			cancel_work_sync(&hif_ce_state->tasklets[i].intr_work);
 		}
 	}
 	qdf_atomic_set(&scn->active_tasklet_cnt, 0);
@@ -684,7 +680,7 @@ static inline bool hif_tasklet_schedule(struct hif_opaque_softc *hif_ctx,
 {
 	struct hif_softc *scn = HIF_GET_SOFTC(hif_ctx);
 
-	if (test_bit(TASKLET_STATE_SCHED, &tasklet_entry->intr_tq.state)) {
+	if (work_pending(&tasklet_entry->intr_work)) {
 		hif_debug("tasklet scheduled, return");
 		qdf_atomic_dec(&scn->active_tasklet_cnt);
 		return false;

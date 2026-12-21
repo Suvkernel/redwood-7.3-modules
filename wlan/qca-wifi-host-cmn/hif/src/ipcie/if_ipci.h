@@ -91,7 +91,6 @@ struct hif_ipci_softc {
 	void __iomem *mem;      /* PCI address. */
 
 	struct device *dev;	/* For efficiency, should be first in struct */
-	struct tasklet_struct intr_tq;  /* tasklet */
 	int ce_msi_irq_num[CE_COUNT_MAX];
 	bool use_register_windowing;
 	uint32_t register_window;

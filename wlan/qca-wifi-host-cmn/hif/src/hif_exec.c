@@ -493,19 +493,19 @@ static void hif_exec_tasklet_schedule(struct hif_exec_context *ctx)
 {
 	struct hif_tasklet_exec_context *t_ctx = hif_exec_get_tasklet(ctx);
 
-	tasklet_schedule(&t_ctx->tasklet);
+	queue_work(system_bh_wq, &t_ctx->work);
 }
 
 /**
- * hif_exec_tasklet() - grp tasklet
- * data: context
+ * hif_exec_tasklet_fn() - grp BH work handler
+ * @work: work embedded in the tasklet exec context
  *
  * return: void
  */
-static void hif_exec_tasklet_fn(unsigned long data)
+static void hif_exec_tasklet_fn(struct work_struct *work)
 {
-	struct hif_exec_context *hif_ext_group =
-			(struct hif_exec_context *)data;
+	struct hif_tasklet_exec_context *t_ctx = from_work(t_ctx, work, work);
+	struct hif_exec_context *hif_ext_group = &t_ctx->exec_ctx;
 	struct hif_softc *scn = HIF_GET_SOFTC(hif_ext_group->hif);
 	unsigned int work_done;
 
@@ -772,10 +772,8 @@ static void hif_exec_tasklet_kill(struct hif_exec_context *ctx)
 	struct hif_tasklet_exec_context *t_ctx = hif_exec_get_tasklet(ctx);
 	int irq_ind;
 
-	if (ctx->inited) {
-		tasklet_disable(&t_ctx->tasklet);
-		tasklet_kill(&t_ctx->tasklet);
-	}
+	if (ctx->inited)
+		disable_work_sync(&t_ctx->work);
 	ctx->inited = false;
 
 	for (irq_ind = 0; irq_ind < ctx->numirq; irq_ind++)
@@ -799,8 +797,7 @@ static struct hif_exec_context *hif_exec_tasklet_create(void)
 		return NULL;
 
 	ctx->exec_ctx.sched_ops = &tasklet_sched_ops;
-	tasklet_init(&ctx->tasklet, hif_exec_tasklet_fn,
-		     (unsigned long)ctx);
+	INIT_WORK(&ctx->work, hif_exec_tasklet_fn);
 
 	ctx->exec_ctx.inited = true;
 
