@@ -2007,11 +2007,7 @@ exit_unreg_chrdev_region:
 	return ret;
 }
 
-#if KERNEL_VERSION(6, 10, 0) > LINUX_VERSION_CODE
-static int smcinvoke_remove(struct platform_device *pdev)
-#else
 static void smcinvoke_remove(struct platform_device *pdev)
-#endif
 {
 	int count = 1;
 
@@ -2019,9 +2015,6 @@ static void smcinvoke_remove(struct platform_device *pdev)
 	cdev_del(&smcinvoke_cdev);
 	class_destroy(driver_class);
 	unregister_chrdev_region(smcinvoke_device_no, count);
-#if KERNEL_VERSION(6, 10, 0) > LINUX_VERSION_CODE
-	return 0;
-#endif
 }
 
 static const struct of_device_id smcinvoke_match[] = {
