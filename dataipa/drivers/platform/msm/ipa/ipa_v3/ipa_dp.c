@@ -158,8 +158,8 @@ static int ipa_poll_gsi_n_pkt(struct ipa3_sys_context *sys,
 	int *actual_num);
 static unsigned long tag_to_pointer_wa(uint64_t tag);
 static uint64_t pointer_to_tag_wa(struct ipa3_tx_pkt_wrapper *tx_pkt);
-static void ipa3_tasklet_rx_notify(unsigned long data);
-static void ipa3_tasklet_find_freepage(unsigned long data);
+static void ipa3_bh_rx_notify(struct work_struct *work);
+static void ipa3_bh_find_freepage(struct work_struct *work);
 static u32 ipa_adjust_ra_buff_base_sz(u32 aggr_byte_limit);
 static int ipa3_rmnet_ll_rx_poll(struct napi_struct *napi_rx, int budget);
 
@@ -410,13 +410,12 @@ static void ipa3_wq_write_done_status(int src_pipe,
  * - delete all the tx packet descriptors from the system
  *   pipe context (not needed anymore)
  */
-static void ipa3_tasklet_write_done(unsigned long data)
+static void ipa3_bh_write_done(struct work_struct *work)
 {
-	struct ipa3_sys_context *sys;
+	struct ipa3_sys_context *sys = from_work(sys, work, bh_work);
 	struct ipa3_tx_pkt_wrapper *this_pkt;
 	bool xmit_done = false;
 
-	sys = (struct ipa3_sys_context *)data;
 	spin_lock_bh(&sys->spinlock);
 	while (atomic_add_unless(&sys->xmit_eot_cnt, -1, 0)) {
 		while (!list_empty(&sys->head_desc_list)) {
@@ -1382,21 +1381,19 @@ static void ipa3_schd_freepage_work(struct work_struct *work)
 	dwork = container_of(work, struct delayed_work, work);
 	sys = container_of(dwork, struct ipa3_sys_context, freepage_work);
 
-	IPADBG_LOW("WQ scheduled, reschedule sort tasklet\n");
+	IPADBG_LOW("WQ scheduled, reschedule sort work\n");
 
-	tasklet_schedule(&sys->tasklet_find_freepage);
+	queue_work(system_bh_wq, &sys->find_freepage_work);
 }
 
-static void ipa3_tasklet_find_freepage(unsigned long data)
+static void ipa3_bh_find_freepage(struct work_struct *work)
 {
-	struct ipa3_sys_context *sys;
+	struct ipa3_sys_context *sys = from_work(sys, work, find_freepage_work);
 	struct ipa3_rx_pkt_wrapper *rx_pkt = NULL;
 	struct ipa3_rx_pkt_wrapper *tmp = NULL;
 	struct page *cur_page;
 	int found_free_page = 0;
 	struct list_head temp_head;
-
-	sys = (struct ipa3_sys_context *)data;
 
 	if (sys->page_recycle_repl == NULL)
 		return;
@@ -1413,7 +1410,7 @@ static void ipa3_tasklet_find_freepage(unsigned long data)
 		}
 	}
 	if (!found_free_page) {
-		/*Not found free page rescheduling tasklet after 2msec*/
+		/*Not found free page rescheduling the work after 2msec*/
 		IPADBG_LOW("Scheduling WQ not found free pages\n");
 		++ipa3_ctx->stats.num_of_times_wq_reschd;
 		queue_delayed_work(sys->freepage_wq,
@@ -1621,11 +1618,9 @@ int ipa_setup_sys_pipe(struct ipa_sys_connect_params *sys_in, u32 *clnt_hdl)
 
 	atomic_set(&ep->sys->xmit_eot_cnt, 0);
 	if (IPA_CLIENT_IS_PROD(sys_in->client))
-		tasklet_init(&ep->sys->tasklet, ipa3_tasklet_write_done,
-				(unsigned long) ep->sys);
+		INIT_WORK(&ep->sys->bh_work, ipa3_bh_write_done);
 	if (sys_in->client == IPA_CLIENT_APPS_WAN_LOW_LAT_CONS)
-		tasklet_init(&ep->sys->tasklet, ipa3_tasklet_rx_notify,
-				(unsigned long) ep->sys);
+		INIT_WORK(&ep->sys->bh_work, ipa3_bh_rx_notify);
 
 	if (IPA_CLIENT_IS_PROD(sys_in->client) &&
 		ipa3_ctx->tx_napi_enable) {
@@ -1778,13 +1773,13 @@ int ipa_setup_sys_pipe(struct ipa_sys_connect_params *sys_in, u32 *clnt_hdl)
 						   sys_in->client, ep->sys->page_recycle_repl->capacity);
 				INIT_LIST_HEAD(&ep->sys->page_recycle_repl->page_repl_head);
 				INIT_DELAYED_WORK(&ep->sys->freepage_work, ipa3_schd_freepage_work);
-				tasklet_init(&ep->sys->tasklet_find_freepage,
-					ipa3_tasklet_find_freepage, (unsigned long) ep->sys);
+				INIT_WORK(&ep->sys->find_freepage_work,
+					  ipa3_bh_find_freepage);
 				ipa3_replenish_rx_page_cache(ep->sys);
 			} else {
  				ep->sys->napi_sort_page_thrshld_cnt = 0;
 				/* Sort the pages once. */
-				ipa3_tasklet_find_freepage((unsigned long) ep->sys);
+				ipa3_bh_find_freepage(&ep->sys->find_freepage_work);
 			}
 
 			ep->sys->repl = kzalloc(sizeof(*ep->sys->repl), GFP_KERNEL);
@@ -2081,7 +2076,7 @@ int ipa_teardown_sys_pipe(u32 clnt_hdl)
 	}
 
 	if(ep->client == IPA_CLIENT_APPS_WAN_LOW_LAT_CONS && ep->sys)
-		tasklet_kill(&ep->sys->tasklet);
+		cancel_work_sync(&ep->sys->bh_work);
 
 	/*
 	 * Tear down the default pipe before we reset the channel
@@ -2201,7 +2196,7 @@ int ipa_teardown_sys_pipe(u32 clnt_hdl)
 		if (ep->sys->freepage_wq)
 			flush_workqueue(ep->sys->freepage_wq);
 
-		tasklet_kill(&ep->sys->common_sys->tasklet_find_freepage);
+		cancel_work_sync(&ep->sys->common_sys->find_freepage_work);
 	}
 
 	if (IPA_CLIENT_IS_CONS(ep->client) && !ep->sys->common_buff_pool)
@@ -2661,7 +2656,7 @@ static void ipa3_wq_handle_rx(struct work_struct *work)
 		sys->ep->client == IPA_CLIENT_APPS_WAN_LOW_LAT_DATA_CONS) {
 		napi_schedule(&sys->napi_rx);
 	} else if (IPA_CLIENT_IS_LOW_LAT_CONS(sys->ep->client)) {
-		tasklet_schedule(&sys->tasklet);
+		queue_work(system_bh_wq, &sys->bh_work);
 	} else
 		ipa3_handle_rx(sys);
 }
@@ -2981,11 +2976,11 @@ static struct ipa3_rx_pkt_wrapper * ipa3_get_free_page
 	IPADBG_LOW("napi_sort_page_thrshld_cnt = %d ipa_max_napi_sort_page_thrshld = %d\n",
 			sys->common_sys->napi_sort_page_thrshld_cnt,
 			ipa3_ctx->ipa_max_napi_sort_page_thrshld);
-	/*Scheduling tasklet to find the free page*/
+	/*Scheduling BH work to find the free page*/
 	if (sys->common_sys->napi_sort_page_thrshld_cnt >=
 			ipa3_ctx->ipa_max_napi_sort_page_thrshld) {
 		atomic_set(&sys->common_sys->page_avilable, 0);
-		tasklet_schedule(&sys->common_sys->tasklet_find_freepage);
+		queue_work(system_bh_wq, &sys->common_sys->find_freepage_work);
 		++ipa3_ctx->stats.num_sort_tasklet_sched[stats_i];
 		spin_lock(&ipa3_ctx->notifier_lock);
 		if(ipa3_ctx->ipa_rmnet_notifier_enabled &&
@@ -6545,7 +6540,7 @@ static void ipa_gsi_irq_tx_notify_cb(struct gsi_chan_xfer_notify *notify)
 				napi_schedule(&tx_pkt->sys->napi_tx);
 		} else {
 			atomic_inc(&tx_pkt->sys->xmit_eot_cnt);
-			tasklet_schedule(&tx_pkt->sys->tasklet);
+			queue_work(system_bh_wq, &tx_pkt->sys->bh_work);
 		}
 		break;
 	default:
@@ -6590,7 +6585,7 @@ void __ipa_gsi_irq_rx_scedule_poll(struct ipa3_sys_context *sys)
 		napi_schedule(&sys->napi_rx);
 	} else if (!clk_off &&
 		IPA_CLIENT_IS_LOW_LAT_CONS(sys->ep->client)) {
-		tasklet_schedule(&sys->tasklet);
+		queue_work(system_bh_wq, &sys->bh_work);
 	} else
 		queue_work(sys->wq, &sys->work);
 }
@@ -7537,14 +7532,13 @@ static u32 ipa_adjust_ra_buff_base_sz(u32 aggr_byte_limit)
 	return aggr_byte_limit >> 1;
 }
 
-static void ipa3_tasklet_rx_notify(unsigned long data)
+static void ipa3_bh_rx_notify(struct work_struct *work)
 {
-	struct ipa3_sys_context *sys;
+	struct ipa3_sys_context *sys = from_work(sys, work, bh_work);
 	struct sk_buff *rx_skb;
 	struct gsi_chan_xfer_notify notify;
 	int ret;
 
-	sys = (struct ipa3_sys_context *)data;
 	atomic_set(&ipa3_ctx->transport_pm.eot_activity, 1);
 start_poll:
 	/*

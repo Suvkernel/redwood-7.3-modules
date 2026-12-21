@@ -1121,10 +1121,10 @@ struct ipa3_page_repl_ctx {
  * @len: the size of the above list
  * @spinlock: protects the list and its size
  * @ep: IPA EP context
- * @xmit_eot_cnt: count of pending eot for tasklet to process
- * @tasklet: tasklet for eot write_done handle (tx_complete)
- * @napi_tx: napi for eot write done handle (tx_complete) - to replace tasklet
- * @napi_rx: napi for eot write done handle (rx_complete) - to replace tasklet
+ * @xmit_eot_cnt: count of pending eot for bh_work to process
+ * @bh_work: BH work for eot write_done handle (tx_complete)
+ * @napi_tx: napi for eot write done handle (tx_complete) - to replace bh_work
+ * @napi_rx: napi for eot write done handle (rx_complete) - to replace bh_work
  * @in_napi_context: an atomic variable used for non-blocking locking,
  * preventing from multiple napi_sched to be called.
  * @int_modt: GSI event ring interrupt moderation timer
@@ -1164,7 +1164,7 @@ struct ipa3_sys_context {
 	struct napi_struct *napi_obj;
 	struct list_head pending_pkts[GSI_VEID_MAX];
 	atomic_t xmit_eot_cnt;
-	struct tasklet_struct tasklet;
+	struct work_struct bh_work;
 	bool skip_eot;
 	u32 eob_drop_cnt;
 	struct napi_struct napi_tx;
@@ -1199,7 +1199,7 @@ struct ipa3_sys_context {
 	struct ipa3_page_repl_ctx *page_recycle_repl;
 	struct workqueue_struct *freepage_wq;
 	struct delayed_work freepage_work;
-	struct tasklet_struct tasklet_find_freepage;
+	struct work_struct find_freepage_work;
 	struct ipa3_sys_context *common_sys;
 	/* ordering is important - other immutable fields go below */
 };
