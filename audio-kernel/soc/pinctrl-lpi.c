@@ -1003,11 +1003,11 @@ int lpi_pinctrl_runtime_suspend(struct device *dev)
 }
 
 static const struct dev_pm_ops lpi_pinctrl_dev_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(
+	SYSTEM_SLEEP_PM_OPS(
 		lpi_pinctrl_suspend,
 		lpi_pinctrl_resume
 	)
-	SET_RUNTIME_PM_OPS(
+	RUNTIME_PM_OPS(
 		lpi_pinctrl_runtime_suspend,
 		lpi_pinctrl_runtime_resume,
 		NULL
@@ -1017,7 +1017,7 @@ static const struct dev_pm_ops lpi_pinctrl_dev_pm_ops = {
 static struct platform_driver lpi_pinctrl_driver = {
 	.driver = {
 		   .name = "qcom-lpi-pinctrl",
-		   .pm = &lpi_pinctrl_dev_pm_ops,
+		   .pm = pm_ptr(&lpi_pinctrl_dev_pm_ops),
 		   .of_match_table = lpi_pinctrl_of_match,
 		   .suppress_bind_attrs = true,
 	},

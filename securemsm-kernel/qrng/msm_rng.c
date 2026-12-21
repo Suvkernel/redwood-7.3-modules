@@ -475,7 +475,7 @@ static const struct of_device_id qrng_match[] = {
 };
 
 static const struct dev_pm_ops msm_rng_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(msm_rng_suspend, msm_rng_resume)
+	SYSTEM_SLEEP_PM_OPS(msm_rng_suspend, msm_rng_resume)
 };
 
 static struct platform_driver rng_driver = {
@@ -484,7 +484,7 @@ static struct platform_driver rng_driver = {
 	.driver     = {
 		.name   = DRIVER_NAME,
 		.of_match_table = qrng_match,
-		.pm = &msm_rng_pm_ops,
+		.pm = pm_ptr(&msm_rng_pm_ops),
 	},
 };
 

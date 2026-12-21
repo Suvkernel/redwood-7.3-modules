@@ -785,7 +785,6 @@ static int swr_dmic_reset(struct swr_device *pdev)
 	return 0;
 }
 
-#ifdef CONFIG_PM_SLEEP
 static int swr_dmic_suspend(struct device *dev)
 {
 	dev_dbg(dev, "%s: system suspend\n", __func__);
@@ -803,10 +802,9 @@ static int swr_dmic_resume(struct device *dev)
 	dev_dbg(dev, "%s: system resume\n", __func__);
 	return 0;
 }
-#endif /* CONFIG_PM_SLEEP */
 
 static const struct dev_pm_ops swr_dmic_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(swr_dmic_suspend, swr_dmic_resume)
+	SYSTEM_SLEEP_PM_OPS(swr_dmic_suspend, swr_dmic_resume)
 };
 
 static const struct swr_device_id swr_dmic_id[] = {
@@ -825,7 +823,7 @@ static struct swr_driver swr_dmic_driver = {
 	.driver = {
 		.name = "swr-dmic",
 		.owner = THIS_MODULE,
-		.pm = &swr_dmic_pm_ops,
+		.pm = pm_ptr(&swr_dmic_pm_ops),
 		.of_match_table = swr_dmic_dt_match,
 	},
 	.probe = swr_dmic_probe,

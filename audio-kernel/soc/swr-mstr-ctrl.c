@@ -3796,7 +3796,6 @@ static int swrm_clk_pause(struct swr_mstr_ctrl *swrm)
 	return 0;
 }
 
-#ifdef CONFIG_PM
 static int swrm_runtime_resume(struct device *dev)
 {
 	struct platform_device *pdev = to_platform_device(dev);
@@ -4072,7 +4071,6 @@ exit:
 		__func__, swrm->state);
 	return ret;
 }
-#endif /* CONFIG_PM */
 
 static int swrm_device_suspend(struct device *dev)
 {
@@ -4541,7 +4539,6 @@ static void swrm_unlock_sleep(struct swr_mstr_ctrl *swrm)
 	wake_up_all(&swrm->pm_wq);
 }
 
-#ifdef CONFIG_PM_SLEEP
 static int swrm_suspend(struct device *dev)
 {
 	int ret = -EBUSY;
@@ -4669,14 +4666,13 @@ static int swrm_resume(struct device *dev)
 
 	return ret;
 }
-#endif /* CONFIG_PM_SLEEP */
 
 static const struct dev_pm_ops swrm_dev_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(
+	SYSTEM_SLEEP_PM_OPS(
 		swrm_suspend,
 		swrm_resume
 	)
-	SET_RUNTIME_PM_OPS(
+	RUNTIME_PM_OPS(
 		swrm_runtime_suspend,
 		swrm_runtime_resume,
 		NULL
@@ -4696,7 +4692,7 @@ static struct platform_driver swr_mstr_driver = {
 	.driver = {
 		.name = SWR_NAME,
 		.owner = THIS_MODULE,
-		.pm = &swrm_dev_pm_ops,
+		.pm = pm_ptr(&swrm_dev_pm_ops),
 		.of_match_table = swrm_dt_match,
 		.suppress_bind_attrs = true,
 	},

@@ -3780,11 +3780,11 @@ static const struct of_device_id tx_macro_dt_match[] = {
 };
 
 static const struct dev_pm_ops bolero_dev_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(
+	SYSTEM_SLEEP_PM_OPS(
 		pm_runtime_force_suspend,
 		pm_runtime_force_resume
 	)
-	SET_RUNTIME_PM_OPS(
+	RUNTIME_PM_OPS(
 		bolero_runtime_suspend,
 		bolero_runtime_resume,
 		NULL
@@ -3795,7 +3795,7 @@ static struct platform_driver tx_macro_driver = {
 	.driver = {
 		.name = "tx_macro",
 		.owner = THIS_MODULE,
-		.pm = &bolero_dev_pm_ops,
+		.pm = pm_ptr(&bolero_dev_pm_ops),
 		.of_match_table = tx_macro_dt_match,
 		.suppress_bind_attrs = true,
 	},

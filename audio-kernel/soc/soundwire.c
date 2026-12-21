@@ -1057,7 +1057,6 @@ static int swr_device_match(struct device *dev, const struct device_driver *driv
 		return strcmp(swr_dev->name, driver->name) == 0;
 	return 0;
 }
-#ifdef CONFIG_PM_SLEEP
 static int swr_legacy_suspend(struct device *dev, pm_message_t mesg)
 {
 	struct swr_device *swr_dev = NULL;
@@ -1113,15 +1112,11 @@ static int swr_pm_resume(struct device *dev)
 	else
 		return swr_legacy_resume(dev);
 }
-#else
-#define swr_pm_suspend	NULL
-#define swr_pm_resume	NULL
-#endif /*CONFIG_PM_SLEEP*/
 
 static const struct dev_pm_ops soundwire_pm = {
 	.suspend = swr_pm_suspend,
 	.resume = swr_pm_resume,
-	SET_RUNTIME_PM_OPS(
+	RUNTIME_PM_OPS(
 		pm_generic_suspend,
 		pm_generic_resume,
 		NULL
@@ -1135,7 +1130,7 @@ struct device soundwire_dev = {
 struct bus_type soundwire_type = {
 	.name		= "soundwire",
 	.match		= swr_device_match,
-	.pm		= &soundwire_pm,
+	.pm		= pm_ptr(&soundwire_pm),
 };
 EXPORT_SYMBOL(soundwire_type);
 

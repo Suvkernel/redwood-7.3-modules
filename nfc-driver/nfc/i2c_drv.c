@@ -582,7 +582,7 @@ static const struct of_device_id nfc_i2c_dev_match_table[] = {
 	{}
 };
 
-static const struct dev_pm_ops nfc_i2c_dev_pm_ops = { SET_SYSTEM_SLEEP_PM_OPS(
+static const struct dev_pm_ops nfc_i2c_dev_pm_ops = { SYSTEM_SLEEP_PM_OPS(
 	nfc_i2c_dev_suspend, nfc_i2c_dev_resume) };
 
 static struct i2c_driver nfc_i2c_dev_driver = {
@@ -591,7 +591,7 @@ static struct i2c_driver nfc_i2c_dev_driver = {
 	.remove = nfc_i2c_dev_remove,
 	.driver = {
 		.name = NFC_I2C_DRV_STR,
-		.pm = &nfc_i2c_dev_pm_ops,
+		.pm = pm_ptr(&nfc_i2c_dev_pm_ops),
 		.of_match_table = nfc_i2c_dev_match_table,
 		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
 	},

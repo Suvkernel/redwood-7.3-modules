@@ -3120,7 +3120,6 @@ static const struct snd_soc_component_driver soc_codec_dev_wcd937x = {
 	.num_dapm_routes = ARRAY_SIZE(wcd937x_audio_map),
 };
 
-#ifdef CONFIG_PM_SLEEP
 static int wcd937x_suspend(struct device *dev)
 {
 	struct wcd937x_priv *wcd937x = NULL;
@@ -3161,7 +3160,6 @@ static int wcd937x_resume(struct device *dev)
 {
 	return 0;
 }
-#endif
 
 static int wcd937x_reset(struct device *dev)
 {
@@ -3631,14 +3629,12 @@ static void wcd937x_remove(struct platform_device *pdev)
 
 }
 
-#ifdef CONFIG_PM_SLEEP
 static const struct dev_pm_ops wcd937x_dev_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(
+	SYSTEM_SLEEP_PM_OPS(
 		wcd937x_suspend,
 		wcd937x_resume
 	)
 };
-#endif
 
 static struct platform_driver wcd937x_codec_driver = {
 	.probe = wcd937x_probe,
@@ -3647,9 +3643,7 @@ static struct platform_driver wcd937x_codec_driver = {
 		.name = "wcd937x_codec",
 		.owner = THIS_MODULE,
 		.of_match_table = of_match_ptr(wcd937x_dt_match),
-#ifdef CONFIG_PM_SLEEP
-		.pm = &wcd937x_dev_pm_ops,
-#endif
+		.pm = pm_ptr(&wcd937x_dev_pm_ops),
 		.suppress_bind_attrs = true,
 	},
 };

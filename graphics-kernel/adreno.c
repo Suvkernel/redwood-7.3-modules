@@ -4286,7 +4286,7 @@ static const struct dev_pm_ops adreno_pm_ops = {
 };
 #else
 static const struct dev_pm_ops adreno_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(adreno_pm_suspend, adreno_pm_resume)
+	SYSTEM_SLEEP_PM_OPS(adreno_pm_suspend, adreno_pm_resume)
 };
 #endif /* IS_ENABLED(CONFIG_QCOM_KGSL_HIBERNATION) */
 
@@ -4295,7 +4295,7 @@ static struct platform_driver adreno_platform_driver = {
 	.remove = adreno_remove,
 	.driver = {
 		.name = "kgsl-3d",
-		.pm = &adreno_pm_ops,
+		.pm = pm_ptr(&adreno_pm_ops),
 		.of_match_table = of_match_ptr(adreno_match_table),
 	}
 };

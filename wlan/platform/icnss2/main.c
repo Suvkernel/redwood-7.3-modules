@@ -6785,7 +6785,6 @@ void icnss_wpss_ssr_timeout_hdlr(struct timer_list *t)
 	schedule_work(&wpss_ssr_work);
 }
 
-#ifdef CONFIG_PM_SLEEP
 static int icnss_pm_suspend(struct device *dev)
 {
 	struct icnss_priv *priv = dev_get_drvdata(dev);
@@ -7029,14 +7028,13 @@ static int icnss_pm_runtime_idle(struct device *dev)
 out:
 	return -EBUSY;
 }
-#endif
 
 static const struct dev_pm_ops icnss_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(icnss_pm_suspend,
+	SYSTEM_SLEEP_PM_OPS(icnss_pm_suspend,
 				icnss_pm_resume)
-	SET_NOIRQ_SYSTEM_SLEEP_PM_OPS(icnss_pm_suspend_noirq,
+	NOIRQ_SYSTEM_SLEEP_PM_OPS(icnss_pm_suspend_noirq,
 				      icnss_pm_resume_noirq)
-	SET_RUNTIME_PM_OPS(icnss_pm_runtime_suspend, icnss_pm_runtime_resume,
+	RUNTIME_PM_OPS(icnss_pm_runtime_suspend, icnss_pm_runtime_resume,
 			   icnss_pm_runtime_idle)
 };
 
@@ -7045,7 +7043,7 @@ static struct platform_driver icnss_driver = {
 	.remove = icnss_remove,
 	.driver = {
 		.name = "icnss2",
-		.pm = &icnss_pm_ops,
+		.pm = pm_ptr(&icnss_pm_ops),
 		.of_match_table = icnss_dt_match,
 	},
 };
