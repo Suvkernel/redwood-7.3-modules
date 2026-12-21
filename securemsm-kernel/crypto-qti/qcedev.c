@@ -353,9 +353,8 @@ static int qcedev_release(struct inode *inode, struct file *file)
 	return 0;
 }
 
-static void req_done(unsigned long data)
+static void req_done(struct qcedev_control *podev)
 {
-	struct qcedev_control *podev = (struct qcedev_control *)data;
 	struct qcedev_async_req *areq;
 	unsigned long flags = 0;
 	struct qcedev_async_req *new_req = NULL;
@@ -380,6 +379,13 @@ static void req_done(unsigned long data)
 	}
 
 	spin_unlock_irqrestore(&podev->lock, flags);
+}
+
+static void qcedev_done_work(struct work_struct *work)
+{
+	struct qcedev_control *podev = from_work(podev, work, done_work);
+
+	req_done(podev);
 }
 
 void qcedev_sha_req_cb(void *cookie, unsigned char *digest,
@@ -411,7 +417,7 @@ void qcedev_sha_req_cb(void *cookie, unsigned char *digest,
 		handle->sha_ctxt.auth_data[1] = auth32[1];
 	}
 
-	tasklet_schedule(&pdev->done_tasklet);
+	queue_work(system_bh_wq, &pdev->done_work);
 };
 
 void qcedev_cipher_req_cb(void *cookie, unsigned char *icv,
@@ -438,7 +444,7 @@ void qcedev_cipher_req_cb(void *cookie, unsigned char *icv,
 	if (iv && qcedev_areq)
 		memcpy(&qcedev_areq->cipher_op_req.iv[0], iv,
 					qcedev_areq->cipher_op_req.ivlen);
-	tasklet_schedule(&podev->done_tasklet);
+	queue_work(system_bh_wq, &podev->done_work);
 };
 
 static int start_cipher_req(struct qcedev_control *podev,
@@ -592,7 +598,7 @@ void qcedev_offload_cipher_req_cb(void *cookie, unsigned char *icv,
 		memcpy(&qcedev_areq->offload_cipher_op_req.iv[0], iv,
 		       qcedev_areq->offload_cipher_op_req.iv_len);
 
-	tasklet_schedule(&podev->done_tasklet);
+	queue_work(system_bh_wq, &podev->done_work);
 }
 
 static int start_offload_cipher_req(struct qcedev_control *podev,
@@ -934,7 +940,7 @@ static int submit_req(struct qcedev_async_req *qcedev_areq,
 			if (ret)
 				pr_err("%s: error during manage timeout ret=%d.\n",
 				       __func__, ret);
-			req_done((unsigned long)podev);
+			req_done(podev);
 		} else {
 			/* Appeared to time out, but request was already done. */
 			spin_unlock_irqrestore(&podev->lock, flags);
@@ -2747,7 +2753,7 @@ static int qcedev_probe_device(struct platform_device *pdev)
 
 	spin_lock_init(&podev->lock);
 
-	tasklet_init(&podev->done_tasklet, req_done, (unsigned long)podev);
+	INIT_WORK(&podev->done_work, qcedev_done_work);
 
 	podev->icc_path = of_icc_get(&pdev->dev, "data_path");
 	if (IS_ERR(podev->icc_path)) {
@@ -2898,7 +2904,7 @@ static void qcedev_remove(struct platform_device *pdev)
 
 	if (podev->icc_path)
 		icc_put(podev->icc_path);
-	tasklet_kill(&podev->done_tasklet);
+	cancel_work_sync(&podev->done_work);
 
 	cdev_del(&podev->cdev);
 

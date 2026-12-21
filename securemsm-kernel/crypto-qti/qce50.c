@@ -28,6 +28,7 @@
 #include <soc/qcom/socinfo.h>
 #include <linux/iommu.h>
 #include <linux/interrupt.h>
+#include <linux/workqueue.h>
 #include <linux/version.h>
 #include "qcrypto.h"
 #include "qce.h"
@@ -220,7 +221,7 @@ struct qce_device {
 	uint32_t bam_phy_reg_mask;
 	bool results_dump_input_support;
 	bool support_core_irq;
-	struct tasklet_struct core_irq_bottom_half;
+	struct work_struct core_irq_work;
 	bool fifo_eco_unavailable;
 };
 
@@ -4389,9 +4390,9 @@ static void qce_core_error_intr_irq(struct qce_device *pce_dev,
 	}
 }
 
-static void qce_core_irq_bottom_half(unsigned long data)
+static void qce_core_irq_bottom_half(struct work_struct *work)
 {
-	struct qce_device *pce_dev = (struct qce_device *)data;
+	struct qce_device *pce_dev = from_work(pce_dev, work, core_irq_work);
 	unsigned int status[6];
 
 	status[0] = readl_relaxed(pce_dev->iobase + CRYPTO_STATUS_REG);
@@ -4432,7 +4433,7 @@ static irqreturn_t qce_core_irq_handler(int irq, void *data)
 {
 	struct qce_device *pce_dev = (struct qce_device *)data;
 
-	tasklet_schedule(&pce_dev->core_irq_bottom_half);
+	queue_work(system_bh_wq, &pce_dev->core_irq_work);
 	return IRQ_HANDLED;
 }
 
@@ -6460,8 +6461,7 @@ void *qce_open(struct platform_device *pdev, int *rc)
 	}
 	*rc = 0;
 
-	tasklet_init(&pce_dev->core_irq_bottom_half,
-		     qce_core_irq_bottom_half, (unsigned long)pce_dev);
+	INIT_WORK(&pce_dev->core_irq_work, qce_core_irq_bottom_half);
 	qce_core_irq_init(pce_dev);
 	qce_init_ce_cfg_val(pce_dev);
 	qce_parse_soc_revision(pce_dev);

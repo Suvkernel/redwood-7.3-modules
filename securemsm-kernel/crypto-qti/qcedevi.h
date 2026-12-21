@@ -9,7 +9,7 @@
 #ifndef __CRYPTO_MSM_QCEDEVI_H
 #define __CRYPTO_MSM_QCEDEVI_H
 
-#include <linux/interrupt.h>
+#include <linux/workqueue.h>
 #include <linux/cdev.h>
 #include <linux/qcedev.h>
 #include <crypto/hash.h>
@@ -116,7 +116,7 @@ struct qcedev_control {
 	struct list_head ready_commands;
 	struct qcedev_async_req *active_command;
 	spinlock_t lock;
-	struct tasklet_struct done_tasklet;
+	struct work_struct done_work;
 	struct list_head context_banks;
 	struct qcedev_mem_client *mem_client;
 };
