@@ -1289,9 +1289,8 @@ struct msm_drm_event {
 /* Commit/Event thread specific structure */
 struct msm_drm_thread {
 	struct drm_device *dev;
-	struct task_struct *thread;
 	unsigned int crtc_id;
-	struct kthread_worker worker;
+	struct kthread_worker *worker;
 };
 
 /**
@@ -1418,10 +1417,7 @@ struct msm_drm_private {
 	struct msm_drm_thread disp_thread[MAX_CRTCS];
 	struct msm_drm_thread event_thread[MAX_CRTCS];
 
-	struct task_struct *pp_event_thread;
-	struct kthread_worker pp_event_worker;
-
-	struct kthread_work thread_priority_work;
+	struct kthread_worker *pp_event_worker;
 
 	unsigned int num_encoders;
 	struct drm_encoder *encoders[MAX_ENCODERS];

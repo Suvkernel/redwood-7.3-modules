@@ -2967,7 +2967,7 @@ static void sde_encoder_input_event_handler(struct input_handle *handle,
 
 	disp_thread = &priv->disp_thread[sde_enc->crtc->index];
 
-	kthread_queue_work(&disp_thread->worker,
+	kthread_queue_work(disp_thread->worker,
 				&sde_enc->input_event_work);
 }
 
@@ -3071,7 +3071,7 @@ void sde_encoder_rc_restart_delayed(struct sde_encoder_virt *sde_enc,
 	disp_thread = &priv->disp_thread[sde_enc->crtc->index];
 
 	kthread_mod_delayed_work(
-			&disp_thread->worker,
+			disp_thread->worker,
 			&sde_enc->delayed_off_work,
 			msecs_to_jiffies(idle_pc_duration));
 	SDE_EVT32(DRMID(drm_enc), sw_event, sde_enc->rc_state,
@@ -3387,8 +3387,8 @@ static int _sde_encoder_rc_idle(struct drm_encoder *drm_enc,
 		sde_encoder_irq_control(drm_enc, false);
 		sde_encoder_pm_qos_remove_request(drm_enc);
 	} else {
-		if (priv->event_thread[crtc_id].thread)
-			kthread_flush_worker(&priv->event_thread[crtc_id].worker);
+		if (priv->event_thread[crtc_id].worker)
+			kthread_flush_worker(priv->event_thread[crtc_id].worker);
 
 		/* disable all the clks and resources */
 		if (!info->esync_enabled)
@@ -3446,7 +3446,7 @@ static int _sde_encoder_rc_early_wakeup(struct drm_encoder *drm_enc,
 		}
 
 		if (!sde_crtc_frame_pending(sde_enc->crtc)) {
-			kthread_mod_delayed_work(&disp_thread->worker,
+			kthread_mod_delayed_work(disp_thread->worker,
 					&sde_enc->delayed_off_work,
 					msecs_to_jiffies(
 					IDLE_POWERCOLLAPSE_DURATION));
@@ -3476,7 +3476,7 @@ static int _sde_encoder_rc_early_wakeup(struct drm_encoder *drm_enc,
 		 * command mode idle timeout sufficiently to prevent
 		 * such case.
 		 */
-		kthread_mod_delayed_work(&disp_thread->worker,
+		kthread_mod_delayed_work(disp_thread->worker,
 				&sde_enc->delayed_off_work,
 				msecs_to_jiffies(
 				IDLE_POWERCOLLAPSE_IN_EARLY_WAKEUP));
@@ -4719,7 +4719,7 @@ static void sde_encoder_virt_disable(struct drm_encoder *drm_enc)
 	 */
 	if (drm_crtc && sde_enc->vblank_enabled && !msm_is_mode_seamless_poms(&c_state->msm_mode)) {
 		drm_crtc_vblank_off(drm_crtc);
-		kthread_flush_worker(&priv->event_thread[drm_crtc->index].worker);
+		kthread_flush_worker(priv->event_thread[drm_crtc->index].worker);
 	}
 
 	sde_encoder_resource_control(drm_enc, SDE_ENC_RC_EVENT_STOP);
@@ -7079,7 +7079,7 @@ void sde_encoder_early_wakeup(struct drm_encoder *drm_enc)
 	disp_thread = &priv->disp_thread[sde_enc->crtc->index];
 
 	SDE_ATRACE_BEGIN("queue_early_wakeup_work");
-	kthread_queue_work(&disp_thread->worker,
+	kthread_queue_work(disp_thread->worker,
 				&sde_enc->early_wakeup_work);
 	SDE_ATRACE_END("queue_early_wakeup_work");
 }
@@ -8908,14 +8908,14 @@ enum hrtimer_restart sde_encoder_phys_backlight_timer_cb(struct hrtimer *timer)
 	sde_encoder_rc_restart_delayed(sde_enc, SDE_ENC_RC_EVENT_KICKOFF);
 	event_thread = &priv->event_thread[sde_enc->crtc->index];
 
-	kthread_queue_work(&event_thread->worker,
+	kthread_queue_work(event_thread->worker,
 				   &sde_enc->backlight_cmd_work);
 
 	disp_thread = &priv->disp_thread[sde_enc->crtc->index];
 
 	/* trigger self refresh if no frame scheduled */
 	if (sde_enc->crtc && sde_crtc_no_frame_in_progress(sde_enc->crtc))
-		kthread_mod_delayed_work(&disp_thread->worker,
+		kthread_mod_delayed_work(disp_thread->worker,
 				&sde_enc->backlight_sr_work, msecs_to_jiffies(1));
 	return HRTIMER_NORESTART;
 }
@@ -8951,7 +8951,7 @@ enum hrtimer_restart sde_encoder_phys_phys_self_refresh_helper(struct hrtimer *t
 
 	disp_thread = &priv->disp_thread[sde_enc->crtc->index];
 
-	kthread_queue_work(&disp_thread->worker,
+	kthread_queue_work(disp_thread->worker,
 				   &sde_enc->self_refresh_work);
 
 	return HRTIMER_NORESTART;
@@ -9581,7 +9581,7 @@ int sde_encoder_display_failure_notification(struct drm_encoder *enc,
 
 	if (!skip_pre_kickoff) {
 		sde_enc->delay_kickoff = true;
-		kthread_queue_work(&event_thread->worker,
+		kthread_queue_work(event_thread->worker,
 				   &sde_enc->esd_trigger_work);
 		kthread_flush_work(&sde_enc->esd_trigger_work);
 	}

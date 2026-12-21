@@ -707,9 +707,9 @@ static void msm_atomic_commit_dispatch(struct drm_device *dev,
 
 			if (priv->disp_thread[j].crtc_id ==
 						crtc->base.id) {
-				if (priv->disp_thread[j].thread) {
+				if (priv->disp_thread[j].worker) {
 					kthread_queue_work(
-						&priv->disp_thread[j].worker,
+						priv->disp_thread[j].worker,
 							&commit->commit_work);
 					/* only return zero if work is
 					 * queued successfully.

@@ -1298,7 +1298,7 @@ static enum hrtimer_restart sde_encoder_phys_vid_arp_transition_timer_cb(struct 
 	}
 	if (vrr_cfg->arp_transition_state == ARP_MODE1_ACTIVE) {
 		vrr_cfg->arp_transition_state = ARP_MODE1_IDLE;
-			kthread_queue_work(&disp_thread->worker,
+			kthread_queue_work(disp_thread->worker,
 				   &sde_enc->self_refresh_work);
 	}
 	SDE_EVT32_IRQ(1);

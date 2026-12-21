@@ -56,7 +56,7 @@ static int _sde_vm_msgq_listener(void *data)
 		vm_work->msg_size = size;
 		vm_work->sde_vm = sde_vm;
 
-		kthread_queue_work(&event_thread->worker, &vm_work->work);
+		kthread_queue_work(event_thread->worker, &vm_work->work);
 	}
 
 	return 0;

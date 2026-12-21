@@ -3594,7 +3594,7 @@ static void sde_crtc_frame_event_cb(void *data, u32 event, ktime_t ts)
 	fevent->ts = ts;
 	fevent->crtc = crtc;
 	fevent->connector = cb_data->connector;
-	kthread_queue_work(&priv->event_thread[crtc_id].worker, &fevent->work);
+	kthread_queue_work(priv->event_thread[crtc_id].worker, &fevent->work);
 }
 
 void sde_crtc_prepare_commit(struct drm_crtc *crtc,
@@ -3849,7 +3849,7 @@ static void sde_crtc_vblank_cb(void *data, ktime_t ts)
 
 	vevent->ts = ts;
 	vevent->crtc = crtc;
-	kthread_queue_work(&priv->event_thread[crtc_id].worker, &vevent->work);
+	kthread_queue_work(priv->event_thread[crtc_id].worker, &vevent->work);
 }
 
 static void _sde_crtc_retire_event(struct drm_connector *connector,
@@ -6348,7 +6348,7 @@ void sde_crtc_commit_kickoff(struct drm_crtc *crtc,
 	if (is_vid && idle_time) {
 		struct msm_drm_private *priv = sde_kms->dev->dev_private;
 
-		kthread_queue_delayed_work(&priv->event_thread[crtc->index].worker,
+		kthread_queue_delayed_work(priv->event_thread[crtc->index].worker,
 				&sde_crtc->idle_notify_work, msecs_to_jiffies(idle_time));
 	}
 
@@ -6844,7 +6844,7 @@ static void sde_crtc_disable(struct drm_crtc *crtc)
 	sde_cp_crtc_suspend(crtc);
 
 	mutex_unlock(&sde_crtc->crtc_lock);
-	kthread_flush_worker(&priv->event_thread[crtc->index].worker);
+	kthread_flush_worker(priv->event_thread[crtc->index].worker);
 	mutex_lock(&sde_crtc->crtc_lock);
 
 	kthread_cancel_delayed_work_sync(&sde_crtc->static_cache_read_work);
@@ -9783,7 +9783,7 @@ static int vblank_ctrl_queue_work(struct msm_drm_private *priv,
 	cur_work->crtc_id = crtc_id;
 	cur_work->enable = enable;
 	cur_work->priv = priv;
-	worker = &priv->event_thread[crtc_id].worker;
+	worker = priv->event_thread[crtc_id].worker;
 
 	kthread_queue_work(worker, &cur_work->work);
 	return 0;
@@ -9936,10 +9936,10 @@ int sde_crtc_event_queue(struct drm_crtc *crtc,
 	/* queue new event request */
 	kthread_init_work(&event->kt_work, _sde_crtc_event_cb);
 	if (color_processing_event)
-		kthread_queue_work(&priv->pp_event_worker,
+		kthread_queue_work(priv->pp_event_worker,
 			&event->kt_work);
 	else
-		kthread_queue_work(&priv->event_thread[crtc_id].worker,
+		kthread_queue_work(priv->event_thread[crtc_id].worker,
 			&event->kt_work);
 
 	return 0;
@@ -10107,7 +10107,7 @@ void sde_crtc_static_cache_read_kickoff(struct drm_crtc *crtc)
 	msecs_fps = DIV_ROUND_UP((1 * 1000), sde_crtc_get_fps_mode(crtc));
 
 	/* Kickoff transition to read state after next vblank */
-	kthread_queue_delayed_work(&disp_thread->worker,
+	kthread_queue_delayed_work(disp_thread->worker,
 			&sde_crtc->static_cache_read_work,
 			msecs_to_jiffies(msecs_fps));
 
