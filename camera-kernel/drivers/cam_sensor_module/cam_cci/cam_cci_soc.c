@@ -387,8 +387,7 @@ int cam_cci_parse_dt_info(struct platform_device *pdev,
 	cam_cci_init_clk_params(new_cci_dev);
 
 	for (i = 0; i < MASTER_MAX; i++) {
-		new_cci_dev->write_wq[i] = create_singlethread_workqueue(
-			"cam_cci_wq");
+		new_cci_dev->write_wq[i] = alloc_ordered_workqueue("cam_cci_wq", WQ_MEM_RECLAIM);
 		if (!new_cci_dev->write_wq[i])
 			CAM_ERR(CAM_CCI, "Failed to create write wq");
 	}

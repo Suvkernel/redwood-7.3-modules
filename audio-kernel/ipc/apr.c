@@ -1256,7 +1256,7 @@ static int apr_probe(struct platform_device *pdev)
 		}
 	apr_set_subsys_state();
 	mutex_init(&q6.lock);
-	apr_reset_workqueue = create_singlethread_workqueue("apr_driver");
+	apr_reset_workqueue = alloc_ordered_workqueue("apr_driver", WQ_MEM_RECLAIM);
 	if (!apr_reset_workqueue) {
 		apr_priv = NULL;
 		return -ENOMEM;

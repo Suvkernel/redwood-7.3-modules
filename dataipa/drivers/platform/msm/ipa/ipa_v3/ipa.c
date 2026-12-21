@@ -8333,7 +8333,7 @@ static int ipa3_xr_uc_loaded_handler(struct notifier_block *self,
 	unsigned long val, void *data)
 {
 	ipa3_ctx->xr_uc_init_wq =
-		create_singlethread_workqueue("xr_uc_init_wq");
+		alloc_ordered_workqueue("xr_uc_init_wq", WQ_MEM_RECLAIM);
 	if (!ipa3_ctx->xr_uc_init_wq) {
 		IPAERR("failed to create xr uc initialization wq\n");
 		return -EINVAL;
@@ -10131,7 +10131,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	memset(&ipa3_ctx->prev_low_lat_data_recycle_stats, 0, sizeof(struct ipa3_page_recycle_stats));
 
 	ipa3_ctx->transport_power_mgmt_wq =
-		create_singlethread_workqueue("transport_power_mgmt");
+		alloc_ordered_workqueue("transport_power_mgmt", WQ_MEM_RECLAIM);
 	if (!ipa3_ctx->transport_power_mgmt_wq) {
 		IPAERR_BOOTUP("failed to create transport power mgmt wq\n");
 		result = -ENOMEM;
@@ -10140,7 +10140,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 
 	/* Create workqueue for recycle stats collection */
 	ipa3_ctx->collect_recycle_stats_wq =
-			create_singlethread_workqueue("page_recycle_stats_collection");
+			alloc_ordered_workqueue("page_recycle_stats_collection", WQ_MEM_RECLAIM);
 	if (!ipa3_ctx->collect_recycle_stats_wq) {
 		IPAERR_BOOTUP("failed to create page recycling stats collection wq\n");
 		result = -ENOMEM;

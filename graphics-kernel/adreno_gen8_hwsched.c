@@ -2138,7 +2138,8 @@ int gen8_hwsched_probe(struct platform_device *pdev,
 		 * Create a single-threaded workqueue to ensure tsense_work
 		 * does not block other driver work.
 		 */
-		gen8_dev->tsense_wq = create_freezable_workqueue("adreno_tsense_wq");
+		gen8_dev->tsense_wq = alloc_workqueue("adreno_tsense_wq",
+					WQ_FREEZABLE | WQ_UNBOUND | WQ_MEM_RECLAIM, 1);
 		if (!gen8_dev->tsense_wq)
 			dev_warn(device->dev, "Unable to create adreno_tsense_wq\n");
 	}

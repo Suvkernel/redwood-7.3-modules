@@ -627,8 +627,7 @@ int ipa3_interrupts_init(u32 ipa_irq, u32 ee, struct device *ipa_dev)
 		ipa_interrupt_to_cb[idx].interrupt = -1;
 	}
 
-	ipa_interrupt_wq = create_singlethread_workqueue(
-			INTERRUPT_WORKQUEUE_NAME);
+	ipa_interrupt_wq = alloc_ordered_workqueue("%s", WQ_MEM_RECLAIM, INTERRUPT_WORKQUEUE_NAME);
 	if (!ipa_interrupt_wq) {
 		IPAERR("workqueue creation failed\n");
 		return -ENOMEM;

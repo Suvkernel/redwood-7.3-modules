@@ -269,7 +269,7 @@ static int dp_bdg_ctl_rst_irq_regist(struct platform_device *pdev)
 	}
 
 	/* work queue init */
-	dp_ctl_rst.rst_wq = create_singlethread_workqueue("ctl_rst_wq");
+	dp_ctl_rst.rst_wq = alloc_ordered_workqueue("ctl_rst_wq", WQ_MEM_RECLAIM);
 	INIT_DELAYED_WORK(&(dp_ctl_rst.rst_wk), dp_bdg_ctl_rst_work);
 
 err_exit:

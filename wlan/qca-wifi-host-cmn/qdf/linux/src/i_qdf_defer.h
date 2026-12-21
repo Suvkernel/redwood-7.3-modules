@@ -165,7 +165,7 @@ static inline __qdf_workqueue_t *__qdf_create_workqueue(char *name)
  */
 static inline __qdf_workqueue_t *__qdf_create_singlethread_workqueue(char *name)
 {
-	return create_singlethread_workqueue(name);
+	return alloc_ordered_workqueue("%s", WQ_MEM_RECLAIM, name);
 }
 
 /**

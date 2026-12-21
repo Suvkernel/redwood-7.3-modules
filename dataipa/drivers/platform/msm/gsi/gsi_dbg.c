@@ -318,7 +318,7 @@ error:
 static int gsi_dbg_create_stats_wq(void)
 {
 	gsi_ctx->dp_stat_wq =
-		create_singlethread_workqueue("gsi_stat");
+		alloc_ordered_workqueue("gsi_stat", WQ_MEM_RECLAIM);
 	if (!gsi_ctx->dp_stat_wq) {
 		TERR("failed create workqueue\n");
 		return -ENOMEM;

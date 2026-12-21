@@ -4181,15 +4181,13 @@ static struct venus_hfi_device *__add_device(u32 device_id,
 
 	__init_venus_ops(hdevice);
 
-	hdevice->vidc_workq = create_singlethread_workqueue(
-		"msm_vidc_workerq_venus");
+	hdevice->vidc_workq = alloc_ordered_workqueue("msm_vidc_workerq_venus", WQ_MEM_RECLAIM);
 	if (!hdevice->vidc_workq) {
 		d_vpr_e("%s: create vidc workq failed\n", __func__);
 		goto err_cleanup;
 	}
 
-	hdevice->venus_pm_workq = create_singlethread_workqueue(
-			"pm_workerq_venus");
+	hdevice->venus_pm_workq = alloc_ordered_workqueue("pm_workerq_venus", WQ_MEM_RECLAIM);
 	if (!hdevice->venus_pm_workq) {
 		d_vpr_e("%s: create pm workq failed\n", __func__);
 		goto err_cleanup;

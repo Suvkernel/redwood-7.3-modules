@@ -513,7 +513,7 @@ wda_qmi_client_init(void *port, struct svc_info *psvc, struct qmi_info *qmi)
 	if (!data)
 		return -ENOMEM;
 
-	data->wda_wq = create_singlethread_workqueue("wda_wq");
+	data->wda_wq = alloc_ordered_workqueue("wda_wq", WQ_MEM_RECLAIM);
 	if (!data->wda_wq) {
 		pr_err("%s Could not create workqueue\n", __func__);
 		goto err0;

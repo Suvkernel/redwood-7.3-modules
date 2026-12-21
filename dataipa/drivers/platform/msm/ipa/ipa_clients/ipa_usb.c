@@ -2809,7 +2809,7 @@ int ipa3_usb_init(void)
 
 	spin_unlock_irqrestore(&ipa3_usb_ctx->state_lock, flags);
 
-	ipa3_usb_ctx->wq = create_singlethread_workqueue("ipa_usb_wq");
+	ipa3_usb_ctx->wq = alloc_ordered_workqueue("ipa_usb_wq", WQ_MEM_RECLAIM);
 	if (!ipa3_usb_ctx->wq) {
 		pr_err("failed to create workqueue\n");
 		res = -EFAULT;

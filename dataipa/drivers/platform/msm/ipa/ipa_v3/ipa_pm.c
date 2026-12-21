@@ -648,7 +648,7 @@ int ipa_pm_init(struct ipa_pm_init_params *params)
 		return -ENOMEM;
 	}
 
-	ipa_pm_ctx->wq = create_singlethread_workqueue("ipa_pm_activate");
+	ipa_pm_ctx->wq = alloc_ordered_workqueue("ipa_pm_activate", WQ_MEM_RECLAIM);
 	if (!ipa_pm_ctx->wq) {
 		IPA_PM_ERR("create workqueue failed\n");
 		kfree(ipa_pm_ctx);

@@ -798,8 +798,7 @@ static int msm_vidc_probe_vidc_device(struct platform_device *pdev)
 		goto err_cores_exceeded;
 	}
 
-	core->vidc_core_workq = create_singlethread_workqueue(
-			"vidc_core_workq");
+	core->vidc_core_workq = alloc_ordered_workqueue("vidc_core_workq", WQ_MEM_RECLAIM);
 	if (!core->vidc_core_workq) {
 		d_vpr_e("%s: create core workq failed\n", __func__);
 		goto err_core_workq;

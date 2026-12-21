@@ -2441,7 +2441,7 @@ static void ipa3_qmi_service_init_worker(struct work_struct *work)
 
 qmi_client_start:
 	/* Initialize QMI-client */
-	ipa_clnt_req_workqueue = create_singlethread_workqueue("clnt_req");
+	ipa_clnt_req_workqueue = alloc_ordered_workqueue("clnt_req", WQ_MEM_RECLAIM);
 	if (!ipa_clnt_req_workqueue) {
 		IPAERR_BOOTUP("Creating clnt_req workqueue failed\n");
 		goto deregister_qmi_srv;

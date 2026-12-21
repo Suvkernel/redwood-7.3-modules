@@ -2322,7 +2322,7 @@ int ipa_mhi_init(struct ipa_mhi_init_params *params)
 	ipa_mhi_client_ctx->test_mode = params->test_mode;
 	ipa_mhi_client_ctx->mhi_mstate = IPA_MHI_STATE_M0;
 
-	ipa_mhi_client_ctx->wq = create_singlethread_workqueue("ipa_mhi_wq");
+	ipa_mhi_client_ctx->wq = alloc_ordered_workqueue("ipa_mhi_wq", WQ_MEM_RECLAIM);
 	if (!ipa_mhi_client_ctx->wq) {
 		IPA_MHI_ERR("failed to create workqueue\n");
 		res = -EFAULT;

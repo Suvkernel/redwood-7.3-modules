@@ -1455,7 +1455,7 @@ int dfc_qmi_client_init(void *port, int index, struct svc_info *psvc,
 	INIT_LIST_HEAD(&data->qmi_ind_q);
 	spin_lock_init(&data->qmi_ind_lock);
 
-	data->dfc_wq = create_singlethread_workqueue("dfc_wq");
+	data->dfc_wq = alloc_ordered_workqueue("dfc_wq", WQ_MEM_RECLAIM);
 	if (!data->dfc_wq) {
 		pr_err("%s Could not create workqueue\n", __func__);
 		goto err0;

@@ -7029,8 +7029,7 @@ int dsi_display_dev_probe(struct platform_device *pdev)
 		goto end;
 	}
 
-	display->post_cmd_tx_workq = create_singlethread_workqueue(
-			"dsi_post_cmd_tx_workq");
+	display->post_cmd_tx_workq = alloc_ordered_workqueue("dsi_post_cmd_tx_workq", WQ_MEM_RECLAIM);
 	if (!display->post_cmd_tx_workq)  {
 		DSI_ERR("failed to create work queue\n");
 		rc =  -EINVAL;
@@ -9582,7 +9581,7 @@ static void dsi_display_register_error_handler(struct dsi_display *display)
 	if (!display)
 		return;
 
-	display->err_workq = create_singlethread_workqueue("dsi_err_workq");
+	display->err_workq = alloc_ordered_workqueue("dsi_err_workq", WQ_MEM_RECLAIM);
 	if (!display->err_workq) {
 		DSI_ERR("failed to create dsi workq!\n");
 		return;

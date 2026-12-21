@@ -517,7 +517,7 @@ int ipa_rm_initialize(void)
 		result = -ENOMEM;
 		goto bail;
 	}
-	ipa_rm_ctx->ipa_rm_wq = create_singlethread_workqueue("ipa_rm_wq");
+	ipa_rm_ctx->ipa_rm_wq = alloc_ordered_workqueue("ipa_rm_wq", WQ_MEM_RECLAIM);
 	if (!ipa_rm_ctx->ipa_rm_wq) {
 		IPA_RM_ERR("create workqueue failed\n");
 		result = -ENOMEM;
