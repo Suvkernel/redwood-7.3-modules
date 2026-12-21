@@ -25,7 +25,7 @@
 
 #include <linux/version.h>
 #include <linux/cdev.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/delay.h>
 #include <linux/ipc_logging.h>
 #include <linux/clk.h>
@@ -109,6 +109,8 @@
 #define DTS_VEN_GPIO_STR	"qcom,sn-ven"
 #define DTS_FWDN_GPIO_STR	"qcom,sn-firm"
 #define DTS_CLKREQ_GPIO_STR     "qcom,sn-clkreq"
+/* the property DTS_CLKREQ_GPIO_STR is looked up in */
+#define DTS_CLKREQ_PROP_STR	"qcom,sn-clkreq-gpios"
 #define DTS_SZONE_STR	        "qcom,sn-szone"
 #define NFC_LDO_SUPPLY_DT_NAME		"qcom,sn-vdd-1p8"
 #define NFC_LDO_SUPPLY_NAME		"qcom,sn-vdd-1p8-supply"
@@ -235,10 +237,10 @@ enum nfc_bob1_state {
 
 /* NFC GPIO variables */
 struct platform_gpio {
-	unsigned int irq;
-	unsigned int ven;
-	unsigned int clkreq;
-	unsigned int dwl_req;
+	struct gpio_desc *irq;
+	struct gpio_desc *ven;
+	struct gpio_desc *clkreq;
+	struct gpio_desc *dwl_req;
 };
 
 // NFC LDO entries from DT
@@ -325,9 +327,9 @@ int nfc_misc_register(struct nfc_dev *nfc_dev,
 		      const struct file_operations *nfc_fops, int count,
 		      char *devname,const char *classname);
 void nfc_misc_unregister(struct nfc_dev *nfc_dev, int count);
-int configure_gpio(unsigned int gpio, int flag);
+int configure_gpio(struct gpio_desc *gpio, int flag);
 void gpio_set_ven(struct nfc_dev *nfc_dev, int value);
-void set_valid_gpio(int gpio, int value);
+void set_valid_gpio(struct gpio_desc *gpio, int value);
 int nfcc_hw_check(struct nfc_dev *nfc_dev);
 unsigned int nfc_ioctl_nfcc_info(struct file *, unsigned long);
 void gpio_free_all(struct nfc_dev *nfc_dev);

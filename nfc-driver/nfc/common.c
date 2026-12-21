@@ -21,13 +21,39 @@
  * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  *****************************************************************************/
-#include <linux/gpio.h>
-#include <linux/of_gpio.h>
 #include <linux/delay.h>
 #include <linux/pinctrl/qcom-pinctrl.h>
 #include "common.h"
 bool secure_peripheral_not_found = true;
 
+
+static int nfc_get_gpio(struct device *dev, const char *name,
+			struct gpio_desc **gpio)
+{
+	struct gpio_desc *desc = gpiod_get(dev, name, GPIOD_ASIS);
+
+	if (IS_ERR(desc)) {
+		dev_err(dev, "NxpDrv: no %s gpio, ret %ld\n", name, PTR_ERR(desc));
+		return PTR_ERR(desc);
+	}
+	gpiod_set_consumer_name(desc, "nfc_gpio");
+	*gpio = desc;
+	return 0;
+}
+
+static void nfc_put_gpios(struct platform_gpio *nfc_gpio)
+{
+	struct gpio_desc **gpios[] = {
+		&nfc_gpio->clkreq, &nfc_gpio->dwl_req, &nfc_gpio->irq, &nfc_gpio->ven,
+	};
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(gpios); i++) {
+		if (*gpios[i])
+			gpiod_put(*gpios[i]);
+		*gpios[i] = NULL;
+	}
+}
 
 int nfc_parse_dt(struct device *dev, struct platform_configs *nfc_configs,
 		 uint8_t interface)
@@ -42,39 +68,21 @@ int nfc_parse_dt(struct device *dev, struct platform_configs *nfc_configs,
 		return -EINVAL;
 	}
 
-	nfc_gpio->irq = -EINVAL;
-	nfc_gpio->dwl_req = -EINVAL;
-	nfc_gpio->ven = -EINVAL;
-	nfc_gpio->clkreq = -EINVAL;
-
 	/* irq required for i2c based chips only */
 	if (interface == PLATFORM_IF_I2C) {
-		nfc_gpio->irq = of_get_named_gpio(np, DTS_IRQ_GPIO_STR, 0);
-		if ((!gpio_is_valid(nfc_gpio->irq))) {
-			pr_err("NxpDrv: %s: irq gpio invalid %d\n", __func__,
-			       nfc_gpio->irq);
-			return nfc_gpio->irq;
-		}
-		pr_info("NxpDrv: %s: irq %d\n", __func__, nfc_gpio->irq);
+		ret = nfc_get_gpio(dev, DTS_IRQ_GPIO_STR, &nfc_gpio->irq);
+		if (ret)
+			goto err_put_gpio;
 	}
-	nfc_gpio->ven = of_get_named_gpio(np, DTS_VEN_GPIO_STR, 0);
-	if ((!gpio_is_valid(nfc_gpio->ven))) {
-		pr_err("NxpDrv: %s: ven gpio invalid %d\n", __func__, nfc_gpio->ven);
-		return nfc_gpio->ven;
-	}
-	/* some products like sn220 does not required fw dwl pin */
-	nfc_gpio->dwl_req = of_get_named_gpio(np, DTS_FWDN_GPIO_STR, 0);
-        /* not returning failure for dwl gpio as it is optional for sn220 */
-	if ((!gpio_is_valid(nfc_gpio->dwl_req))) {
-		pr_warn("NxpDrv: %s: dwl_req gpio invalid %d\n", __func__,
-			nfc_gpio->dwl_req);
-        }
-        /* Read clkreq GPIO pin number from DTSI */
-	nfc_gpio->clkreq = of_get_named_gpio(np, DTS_CLKREQ_GPIO_STR, 0);
-	if (!gpio_is_valid(nfc_gpio->clkreq)) {
-		   dev_err(dev, "NxpDrv: clkreq gpio invalid %d\n", nfc_gpio->clkreq);
-		   return -EINVAL;
-        }
+	ret = nfc_get_gpio(dev, DTS_VEN_GPIO_STR, &nfc_gpio->ven);
+	if (ret)
+		goto err_put_gpio;
+	/* some products like sn220 do not require the fw dwl pin */
+	if (nfc_get_gpio(dev, DTS_FWDN_GPIO_STR, &nfc_gpio->dwl_req))
+		pr_warn("NxpDrv: %s: no dwl_req gpio\n", __func__);
+	ret = nfc_get_gpio(dev, DTS_CLKREQ_GPIO_STR, &nfc_gpio->clkreq);
+	if (ret)
+		goto err_put_gpio;
 
 #ifdef NFC_SECURE_PERIPHERAL_ENABLED
 	/* Read DTS_SZONE_STR to check secure zone support */
@@ -83,9 +91,6 @@ int nfc_parse_dt(struct device *dev, struct platform_configs *nfc_configs,
 	}else
 		nfc_configs->CNSS_NFC_HW_SECURE_ENABLE = true;
 #endif
-	pr_info("NxpDrv: %s: irq %d, ven %d, dwl %d, clkreq %d \n", __func__, nfc_gpio->irq, nfc_gpio->ven,
-		nfc_gpio->dwl_req, nfc_gpio->clkreq);
-
 	/* optional property */
 	ret = of_property_read_u32_array(np, NFC_LDO_VOL_DT_NAME,
 			(u32 *) ldo->vdd_levels,
@@ -106,26 +111,30 @@ int nfc_parse_dt(struct device *dev, struct platform_configs *nfc_configs,
 	}
 
 	return 0;
+
+err_put_gpio:
+	nfc_put_gpios(nfc_gpio);
+	return ret;
 }
 
-void set_valid_gpio(int gpio, int value)
+void set_valid_gpio(struct gpio_desc *gpio, int value)
 {
-	if (gpio_is_valid(gpio)) {
-		pr_debug("NxpDrv: %s: gpio %d value %d\n", __func__, gpio, value);
-		gpio_set_value(gpio, value);
+	if (gpio) {
+		pr_debug("NxpDrv: %s: gpio %d value %d\n", __func__, desc_to_gpio(gpio), value);
+		gpiod_set_raw_value(gpio, value);
 		/* hardware dependent delay */
 		usleep_range(NFC_GPIO_SET_WAIT_TIME_US,
 			     NFC_GPIO_SET_WAIT_TIME_US + 100);
 	}
 }
 
-int get_valid_gpio(int gpio)
+static int get_valid_gpio(struct gpio_desc *gpio)
 {
 	int value = -EINVAL;
 
-	if (gpio_is_valid(gpio)) {
-		value = gpio_get_value(gpio);
-		pr_debug("NxpDrv: %s: gpio %d value %d\n", __func__, gpio, value);
+	if (gpio) {
+		value = gpiod_get_raw_value(gpio);
+		pr_debug("NxpDrv: %s: gpio %d value %d\n", __func__, desc_to_gpio(gpio), value);
 	}
 	return value;
 }
@@ -133,22 +142,22 @@ int get_valid_gpio(int gpio)
 void gpio_set_ven(struct nfc_dev *nfc_dev, int value)
 {
 	struct platform_gpio *nfc_gpio = &nfc_dev->configs.gpio;
-	if (gpio_get_value(nfc_gpio->ven) != value) {
+	if (gpiod_get_raw_value(nfc_gpio->ven) != value) {
 		pr_debug("NxpDrv: %s: value %d\n", __func__, value);
 #ifdef NFC_SECURE_PERIPHERAL_ENABLED
 		if(secure_peripheral_not_found)
 		{
 			/*secure peripheral feature is not enabled*/
-			gpio_set_value(nfc_gpio->ven, value);
+			gpiod_set_raw_value(nfc_gpio->ven, value);
 		}
 		else
 		{
 			/*secure peripheral feature is enabled*/
 			if(!nfc_hw_secure_check())
-				gpio_set_value(nfc_gpio->ven, value);
+				gpiod_set_raw_value(nfc_gpio->ven, value);
 		}
 #else
-		gpio_set_value(nfc_gpio->ven, value);
+		gpiod_set_raw_value(nfc_gpio->ven, value);
 #endif
 
 		/* hardware dependent delay */
@@ -157,68 +166,38 @@ void gpio_set_ven(struct nfc_dev *nfc_dev, int value)
 	}
 }
 
-int configure_gpio(unsigned int gpio, int flag)
+int configure_gpio(struct gpio_desc *gpio, int flag)
 {
 	int ret;
 
-	pr_debug("NxpDrv: %s: nfc gpio [%d] flag [%01x]\n", __func__, gpio, flag);
-	if (gpio_is_valid(gpio)) {
-		ret = gpio_request(gpio, "nfc_gpio");
-		if (ret) {
-			pr_err("NxpDrv: %s: unable to request nfc gpio [%d]\n",
-			       __func__, gpio);
-			return ret;
-		}
-		/* set direction and value for output pin */
-		if (flag & GPIO_OUTPUT) {
-			ret = gpio_direction_output(gpio, (GPIO_HIGH & flag));
-			pr_debug("NxpDrv: %s: nfc o/p gpio %d level %d\n", __func__,
-				 gpio, gpio_get_value(gpio));
-		} else {
-			ret = gpio_direction_input(gpio);
-			pr_debug("NxpDrv: %s: nfc i/p gpio %d\n", __func__, gpio);
-		}
-
-		if (ret) {
-			pr_err("NxpDrv: %s: unable to set direction for nfc gpio [%d]\n", __func__, gpio);
-			gpio_free(gpio);
-			return ret;
-		}
-		/* Consider value as control for input IRQ pin */
-		if (flag & GPIO_IRQ) {
-			ret = gpio_to_irq(gpio);
-			if (ret < 0) {
-				pr_err("NxpDrv: %s: unable to set irq [%d]\n", __func__,
-				       gpio);
-				gpio_free(gpio);
-				return ret;
-			}
-			pr_debug("NxpDrv: %s: gpio_to_irq successful [%d]\n", __func__,
-				 gpio);
-			return ret;
-		}
-	} else {
+	if (!gpio) {
 		pr_err("NxpDrv: %s: invalid gpio\n", __func__);
-		ret = -EINVAL;
+		return -EINVAL;
+	}
+
+	/* set direction and value for output pin */
+	if (flag & GPIO_OUTPUT)
+		ret = gpiod_direction_output_raw(gpio, !!(GPIO_HIGH & flag));
+	else
+		ret = gpiod_direction_input(gpio);
+	if (ret) {
+		pr_err("NxpDrv: %s: unable to set direction for nfc gpio, ret %d\n",
+		       __func__, ret);
+		return ret;
+	}
+
+	/* Consider value as control for input IRQ pin */
+	if (flag & GPIO_IRQ) {
+		ret = gpiod_to_irq(gpio);
+		if (ret < 0)
+			pr_err("NxpDrv: %s: unable to set irq, ret %d\n", __func__, ret);
 	}
 	return ret;
 }
 
 void gpio_free_all(struct nfc_dev *nfc_dev)
 {
-	struct platform_gpio *nfc_gpio = &nfc_dev->configs.gpio;
-
-	if (gpio_is_valid(nfc_gpio->clkreq))
-		gpio_free(nfc_gpio->clkreq);
-
-	if (gpio_is_valid(nfc_gpio->dwl_req))
-		gpio_free(nfc_gpio->dwl_req);
-
-	if (gpio_is_valid(nfc_gpio->irq))
-		gpio_free(nfc_gpio->irq);
-
-	if (gpio_is_valid(nfc_gpio->ven))
-		gpio_free(nfc_gpio->ven);
+	nfc_put_gpios(&nfc_dev->configs.gpio);
 }
 
 void nfc_misc_unregister(struct nfc_dev *nfc_dev, int count)
@@ -311,15 +290,17 @@ static int nfc_gpio_info(struct nfc_dev *nfc_dev, unsigned long arg)
 {
 	unsigned int gpios_status = 0;
 	int value = 0;
-	int gpio_no = 0;
 	int i;
 	int ret = 0;
 	struct platform_gpio *nfc_gpio = &nfc_dev->configs.gpio;
+	/* the order user space decodes the bits in */
+	struct gpio_desc *gpios[] = {
+		nfc_gpio->irq, nfc_gpio->ven, nfc_gpio->clkreq, nfc_gpio->dwl_req,
+	};
 
-	for (i = 0; i < sizeof(struct platform_gpio) / sizeof(unsigned int);
+	for (i = 0; i < ARRAY_SIZE(gpios);
 	     i++) {
-		gpio_no = *((unsigned int *)nfc_gpio + i);
-		value = get_valid_gpio(gpio_no);
+		value = get_valid_gpio(gpios[i]);
 		if (value < 0)
 			value = -2;
 		gpios_status |= (value & GPIO_STATUS_MASK_BITS)<<(GPIO_POS_SHIFT_VAL*i);
@@ -474,20 +455,20 @@ int nfc_post_init(struct nfc_dev *nfc_dev)
 
 	ret = configure_gpio(nfc_gpio->ven, GPIO_OUTPUT);
 	if (ret) {
-		pr_err("NxpDrv: %s: unable to request nfc reset gpio [%d]\n",
-			__func__, nfc_gpio->ven);
+		pr_err("NxpDrv: %s: unable to set up nfc reset gpio, ret %d\n",
+			__func__, ret);
 		return ret;
 	}
 
 	ret = configure_gpio(nfc_gpio->dwl_req, GPIO_OUTPUT);
 	if (ret) {
-		pr_err("NxpDrv: %s: unable to request nfc firm downl gpio [%d]\n",
-			__func__, nfc_gpio->dwl_req);
+		pr_err("NxpDrv: %s: unable to set up nfc firm downl gpio, ret %d\n",
+			__func__, ret);
 	}
 
 #ifndef NFC_CLK_REQ_GPIO_WAKEUP
         /* Read clkreq GPIO number from device tree*/
-        ret = of_property_read_u32_index(nfc_dev->i2c_dev.client->dev.of_node, DTS_CLKREQ_GPIO_STR, 1, &clkreq_gpio);
+        ret = of_property_read_u32_index(nfc_dev->i2c_dev.client->dev.of_node, DTS_CLKREQ_PROP_STR, 1, &clkreq_gpio);
         if (ret < 0) {
             pr_err("NxpDrv: %s Failed to read clkreq gipo number, ret: %d\n", __func__, ret);
             return ret;
@@ -504,8 +485,6 @@ int nfc_post_init(struct nfc_dev *nfc_dev)
 	ret = nfcc_hw_check(nfc_dev);
 	if (ret || nfc_dev->nfc_state == NFC_STATE_UNKNOWN) {
 		pr_debug("NxpDrv: nfc hw check failed ret %d\n", ret);
-		gpio_free(nfc_gpio->dwl_req);
-		gpio_free(nfc_gpio->ven);
 		return ret;
 	}
 
@@ -623,7 +602,7 @@ int nfc_dynamic_protection_ioctl(struct nfc_dev *nfc_dev, unsigned long sec_zone
 	if(sec_zone_trans == 1) {
 		/*check NFC is disabled, only then set Ven GPIO low*/
 		if(nfc_dev->cold_reset.is_nfc_enabled == false) {
-			pr_debug("NxpDrv: %s: value %d\n", __func__, gpio_get_value(nfc_gpio->ven));
+			pr_debug("NxpDrv: %s: value %d\n", __func__, gpiod_get_raw_value(nfc_gpio->ven));
 
 			chk_eSE_pwr_off = 1;
 			/*check if eSE is active, if yes, wait max of 1sec, until it's inactive  */
@@ -652,7 +631,7 @@ int nfc_dynamic_protection_ioctl(struct nfc_dev *nfc_dev, unsigned long sec_zone
 				init_flag=0;
 		}
 		else {
-			if(!gpio_get_value(nfc_gpio->ven))
+			if(!gpiod_get_raw_value(nfc_gpio->ven))
 				ret = nfc_ioctl_power_states(nfc_dev, 1);
 		}
 		pr_info("NxpDrv: Func Driver Secure flag clear successful\n");
@@ -835,7 +814,7 @@ int validate_nfc_state_nci(struct nfc_dev *nfc_dev)
 {
 	struct platform_gpio *nfc_gpio = &nfc_dev->configs.gpio;
 	if(!nfc_dev->secure_zone) {
-		if (!gpio_get_value(nfc_gpio->ven)) {
+		if (!gpiod_get_raw_value(nfc_gpio->ven)) {
 			pr_err("NxpDrv: %s: ven low - nfcc powered off\n", __func__);
 			return -ENODEV;
 		}

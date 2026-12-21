@@ -9,7 +9,6 @@
  ***************************************************************************/
 
 #include <linux/slab.h>
-#include <linux/gpio.h>
 #include <linux/uaccess.h>
 #include "common.h"
 
@@ -31,7 +30,7 @@ int nfc_ese_pwr(struct nfc_dev *nfc_dev, unsigned long arg)
 		 * VEN state will remain HIGH if NFC is enabled otherwise
 		 * it will be set as LOW
 		 */
-		nfc_dev->nfc_ven_enabled = gpio_get_value(nfc_dev->configs.gpio.ven);
+		nfc_dev->nfc_ven_enabled = gpiod_get_raw_value(nfc_dev->configs.gpio.ven);
 		if (!nfc_dev->nfc_ven_enabled) {
 			pr_debug("eSE HAL service setting ven HIGH\n");
 			gpio_set_ven(nfc_dev, 1);
@@ -55,7 +54,7 @@ int nfc_ese_pwr(struct nfc_dev *nfc_dev, unsigned long arg)
 #endif
 	} else if (arg == ESE_POWER_STATE) {
 		/* get VEN gpio state for eSE, as eSE also enabled through same GPIO */
-		ret = gpio_get_value(nfc_dev->configs.gpio.ven);
+		ret = gpiod_get_raw_value(nfc_dev->configs.gpio.ven);
 	} else {
 		pr_err("%s bad arg %lu\n", __func__, arg);
 		ret = -ENOIOCTLCMD;
@@ -78,7 +77,7 @@ static int send_ese_cmd(struct nfc_dev *nfc_dev)
 			"cannot send ese cmd as FW download is in-progress\n");
 		return -EBUSY;
 	}
-	if (!gpio_get_value(nfc_dev->configs.gpio.ven)) {
+	if (!gpiod_get_raw_value(nfc_dev->configs.gpio.ven)) {
 		dev_err(nfc_dev->nfc_device,
 				"cannot send ese cmd as NFCC powered off\n");
 		return -ENODEV;

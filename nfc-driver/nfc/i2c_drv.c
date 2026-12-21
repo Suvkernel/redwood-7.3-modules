@@ -43,7 +43,6 @@
 #include <linux/interrupt.h>
 #include <linux/delay.h>
 #include <linux/uaccess.h>
-#include <linux/gpio.h>
 #ifdef CONFIG_COMPAT
 #include <linux/compat.h>
 #endif
@@ -123,14 +122,14 @@ int i2c_read(struct nfc_dev *nfc_dev, char *buf, size_t count, int timeout)
 	if (count > MAX_NCI_BUFFER_SIZE)
 		count = MAX_NCI_BUFFER_SIZE;
 
-	if (!gpio_get_value(nfc_gpio->irq)) {
+	if (!gpiod_get_raw_value(nfc_gpio->irq)) {
 		while (1) {
 			ret = 0;
 			if (!i2c_dev->irq_enabled) {
 				i2c_dev->irq_enabled = true;
 				enable_irq(i2c_dev->client->irq);
 			}
-			if (!gpio_get_value(nfc_gpio->irq)) {
+			if (!gpiod_get_raw_value(nfc_gpio->irq)) {
 				if (timeout) {
 					ret = wait_event_interruptible_timeout(
 						nfc_dev->read_wq,
@@ -154,10 +153,10 @@ int i2c_read(struct nfc_dev *nfc_dev, char *buf, size_t count, int timeout)
 			}
 			i2c_disable_irq(nfc_dev);
 
-			if (gpio_get_value(nfc_gpio->irq))
+			if (gpiod_get_raw_value(nfc_gpio->irq))
 				break;
 			if(!nfc_dev->secure_zone) {
-				if (!gpio_get_value(nfc_gpio->ven)) {
+				if (!gpiod_get_raw_value(nfc_gpio->ven)) {
 					pr_info("NxpDrv: %s: releasing read\n", __func__);
 					ret = -EIO;
 					goto err;
@@ -242,7 +241,7 @@ int i2c_write(struct nfc_dev *nfc_dev, const char *buf, size_t count,
 	 * the host cmds resets NFCC during any parallel read operation
 	 */
 	for (retry_cnt = 1; retry_cnt <= MAX_WRITE_IRQ_COUNT; retry_cnt++) {
-		if (gpio_get_value(nfc_gpio->irq)) {
+		if (gpiod_get_raw_value(nfc_gpio->irq)) {
 			pr_warn("NxpDrv: %s: irq high during write, wait\n", __func__);
 			usleep_range(WRITE_RETRY_WAIT_TIME_US,
 				     WRITE_RETRY_WAIT_TIME_US + 100);
@@ -250,7 +249,7 @@ int i2c_write(struct nfc_dev *nfc_dev, const char *buf, size_t count,
 			break;
 		}
 		if (retry_cnt == MAX_WRITE_IRQ_COUNT &&
-		    gpio_get_value(nfc_gpio->irq)) {
+		    gpiod_get_raw_value(nfc_gpio->irq)) {
 			pr_warn("NxpDrv: %s: allow after maximum wait\n", __func__);
 		}
 	}
@@ -372,12 +371,12 @@ int nfc_i2c_dev_probe(struct i2c_client *client)
 	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C)) {
 		pr_err("NxpDrv: %s: need I2C_FUNC_I2C\n", __func__);
 		ret = -ENODEV;
-		goto err_free_nfc_dev;
+		goto err_put_gpio;
 	}
 	nfc_dev->read_kbuf = kzalloc(MAX_NCI_BUFFER_SIZE, GFP_DMA | GFP_KERNEL);
 	if (!nfc_dev->read_kbuf) {
 		ret = -ENOMEM;
-		goto err_free_nfc_dev;
+		goto err_put_gpio;
 	}
 	nfc_dev->write_kbuf = kzalloc(MAX_DL_BUFFER_SIZE, GFP_DMA | GFP_KERNEL);
 	if (!nfc_dev->write_kbuf) {
@@ -395,8 +394,8 @@ int nfc_i2c_dev_probe(struct i2c_client *client)
 
 	ret = configure_gpio(nfc_gpio->irq, GPIO_IRQ);
 	if (ret <= 0) {
-		pr_err("NxpDrv: %s: unable to request nfc irq gpio [%d]\n", __func__,
-		       nfc_gpio->irq);
+		pr_err("NxpDrv: %s: unable to set up nfc irq gpio, ret %d\n", __func__,
+		       ret);
 		goto err_free_gpio;
 	}
 	client->irq = ret;
@@ -463,8 +462,7 @@ int nfc_i2c_dev_probe(struct i2c_client *client)
 		mutex_destroy(&nfc_dev->dev_ref_mutex);
 		mutex_destroy(&nfc_dev->read_mutex);
 		mutex_destroy(&nfc_dev->write_mutex);
-		/* nfc_post_init() already gave back the VEN and download pins */
-		gpio_free(nfc_gpio->irq);
+		gpio_free_all(nfc_dev);
 		kfree(nfc_dev->write_kbuf);
 		kfree(nfc_dev->read_kbuf);
 		kfree(nfc_dev);
@@ -489,10 +487,11 @@ err_mutex_destroy:
 	mutex_destroy(&nfc_dev->read_mutex);
 	mutex_destroy(&nfc_dev->write_mutex);
 err_free_gpio:
-	gpio_free_all(nfc_dev);
 	kfree(nfc_dev->write_kbuf);
 err_free_read_kbuf:
 	kfree(nfc_dev->read_kbuf);
+err_put_gpio:
+	gpio_free_all(nfc_dev);
 err_free_nfc_dev:
 	kfree(nfc_dev);
 err:
@@ -512,7 +511,7 @@ void nfc_i2c_dev_remove(struct i2c_client *client)
 		pr_err("NxpDrv: %s: device already in use\n", __func__);
 	}
 
-	gpio_set_value(nfc_dev->configs.gpio.ven, 0);
+	gpiod_set_raw_value(nfc_dev->configs.gpio.ven, 0);
 	// HW dependent delay before LDO goes into LPM mode
 	usleep_range(10000, 10100);
 	if (nfc_dev->reg) {
