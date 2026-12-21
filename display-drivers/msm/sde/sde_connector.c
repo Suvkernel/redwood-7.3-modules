@@ -2168,7 +2168,6 @@ void sde_connector_destroy(struct drm_connector *connector)
 		backlight_cdev_unregister(c_conn->cdev);
 	if (c_conn->bl_device)
 		backlight_device_unregister(c_conn->bl_device);
-	drm_connector_unregister(connector);
 	mutex_destroy(&c_conn->lock);
 	sde_fence_deinit(c_conn->retire_fence);
 	drm_connector_cleanup(connector);

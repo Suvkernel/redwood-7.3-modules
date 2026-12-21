@@ -878,7 +878,12 @@ static int msm_drm_device_init(struct platform_device *pdev,
 		return PTR_ERR(ddev);
 	}
 
-	drm_mode_config_init(ddev);
+	ret = drmm_mode_config_init(ddev);
+	if (ret) {
+		DISP_DEV_ERR(dev, "failed to init mode config: %d\n", ret);
+		goto priv_alloc_fail;
+	}
+
 	platform_set_drvdata(pdev, ddev);
 
 	priv = kzalloc(sizeof(*priv), GFP_KERNEL);
