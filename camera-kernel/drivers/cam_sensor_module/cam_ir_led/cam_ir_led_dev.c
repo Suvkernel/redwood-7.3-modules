@@ -90,32 +90,32 @@ static int32_t cam_pmic_ir_led_off(struct cam_ir_led_ctrl *ictrl)
 		return -EINVAL;
 	}
 
-	rc = gpio_direction_input(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio);
+	rc = gpiod_direction_input(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc);
 	if (rc)
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 
 	CAM_INFO(CAM_IR_LED, "CAM_IR_CUT_PACKET_OPCODE_OFF_Output_GPIO_1:%d",
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio,
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].pin);
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc,
 		0);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 		return rc;
 	}
 	CAM_INFO(CAM_IR_LED, "CAM_IR_CUT_PACKET_OPCODE_OFF_Output_GPIO_2:%d",
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].pin);
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
 		1);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 		return rc;
 	}
 	msleep(CAM_IR_MSLEEP_VALUE);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
 		0);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
@@ -148,16 +148,16 @@ static int32_t cam_pmic_ir_led_on(
 			CAM_ERR(CAM_IR_LED, "PWM enable failed(%d)", rc);
 			return rc;
 		}
-		rc = gpio_direction_output(
-			ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+		rc = gpiod_direction_output_raw(
+			ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
 			1);
 		if (rc) {
 			CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 			return rc;
 		}
 		msleep(CAM_IR_MSLEEP_VALUE);
-		rc = gpio_direction_output(
-			ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio,
+		rc = gpiod_direction_output_raw(
+			ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc,
 			1);
 		if (rc) {
 			CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
@@ -175,32 +175,32 @@ static int32_t cam_pmic_ir_cut_off(struct cam_ir_led_ctrl *ictrl)
 	int32_t rc = 0;
 	CAM_DBG(CAM_IR_LED, "Enter");
 
-	rc = gpio_direction_input(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio);
+	rc = gpiod_direction_input(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc);
 	if (rc)
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 
 	CAM_INFO(CAM_IR_LED, "CAM_IR_CUT_PACKET_OPCODE_OFF_Output_GPIO_1:%d",
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio,
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].pin);
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc,
 		0);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 		return rc;
 	}
 	CAM_INFO(CAM_IR_LED, "CAM_IR_CUT_PACKET_OPCODE_OFF_Output_GPIO_2:%d",
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].pin);
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
 		1);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 		return rc;
 	}
 	msleep(CAM_IR_MSLEEP_VALUE);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
 		0);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
@@ -221,16 +221,16 @@ static int32_t cam_pmic_ir_cut_on(
             pwm_disable(ictrl->pwm_dev);
     }
 
-    rc = gpio_direction_output(
-            ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+    rc = gpiod_direction_output_raw(
+            ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
             1);
     if (rc) {
         CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
         return rc;
     }
     msleep(CAM_IR_MSLEEP_VALUE);
-    rc = gpio_direction_output(
-            ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio,
+    rc = gpiod_direction_output_raw(
+            ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc,
             1);
     if (rc) {
         CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
@@ -243,16 +243,16 @@ static int32_t cam_ir_cut_on(struct cam_ir_led_ctrl *ictrl)
 {
 	int rc = 0;
 
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio,
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc,
 			1);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 		return rc;
 	}
 	msleep(CAM_IR_MSLEEP_VALUE);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio,
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc,
 		0);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
@@ -285,32 +285,32 @@ static int32_t cam_i2c_ir_led_off(struct cam_ir_led_ctrl *ictrl)
 			PCA963X_MODE1_REG, BIT(4));
 	}
 
-	rc = gpio_direction_input(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio);
+	rc = gpiod_direction_input(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc);
 	if (rc)
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 
 	CAM_INFO(CAM_IR_LED, "CAM_IR_CUT_PACKET_OPCODE_OFF_Output_GPIO_1:%d",
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].gpio,
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].pin);
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[0].desc,
 		0);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 		return rc;
 	}
 	CAM_INFO(CAM_IR_LED, "CAM_IR_CUT_PACKET_OPCODE_OFF_Output_GPIO_2:%d",
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].pin);
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
 		1);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);
 		return rc;
 	}
 	msleep(CAM_IR_MSLEEP_VALUE);
-	rc = gpio_direction_output(
-		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].gpio,
+	rc = gpiod_direction_output_raw(
+		ictrl->soc_info.gpio_data->cam_gpio_common_tbl[1].desc,
 		0);
 	if (rc) {
 		CAM_ERR(CAM_IR_LED, "gpio operation failed(%d)", rc);

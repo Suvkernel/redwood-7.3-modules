@@ -1230,29 +1230,29 @@ int cam_sensor_util_request_gpio_table(
 	}
 
 	for (i = 0; i < size; i++) {
-		CAM_DBG(CAM_SENSOR, "%s%d, i: %d, gpio %d dir %lld",
+		CAM_DBG(CAM_SENSOR, "%s%d, i: %d, gpio %u dir %ld",
 			soc_info->dev_name, soc_info->index, i,
-			gpio_tbl[i].gpio, gpio_tbl[i].flags);
+			gpio_tbl[i].pin, gpio_tbl[i].flags);
 	}
 
 	if (gpio_en) {
 		for (i = 0; i < size; i++) {
 			rc = cam_res_mgr_gpio_request(soc_info->dev,
-					gpio_tbl[i].gpio,
-					gpio_tbl[i].flags, gpio_tbl[i].label);
+					&gpio_tbl[i]);
 			if (rc) {
 				/*
 				 * After GPIO request fails, contine to
 				 * apply new gpios, outout a error message
 				 * for driver bringup debug
 				 */
-				CAM_ERR(CAM_SENSOR, "gpio %d:%s request fails",
-					gpio_tbl[i].gpio, gpio_tbl[i].label);
+				CAM_ERR(CAM_SENSOR, "gpio %u:%s request fails",
+					gpio_tbl[i].pin, gpio_tbl[i].label);
 			}
 		}
 	} else {
 		cam_res_mgr_gpio_free_arry(soc_info->dev, gpio_tbl, size);
 	}
+	cam_soc_util_gpio_sync(gpio_conf);
 
 	return rc;
 }
@@ -1723,12 +1723,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_VANA] =
-				gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_VANA] =
+				&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_VANA] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-vana %d",
-			gpio_num_info->gpio_num[SENSOR_VANA]);
+			gpio_num_info->gpio[SENSOR_VANA]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-vana1", &val);
@@ -1741,12 +1741,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_VANA1] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_VANA1] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_VANA1] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-vana1 %d",
-			gpio_num_info->gpio_num[SENSOR_VANA1]);
+			gpio_num_info->gpio[SENSOR_VANA1]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-vio", &val);
@@ -1758,12 +1758,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			CAM_ERR(CAM_SENSOR, "gpio-vio invalid %d", val);
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_VIO] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_VIO] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_VIO] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-vio %d",
-			gpio_num_info->gpio_num[SENSOR_VIO]);
+			gpio_num_info->gpio[SENSOR_VIO]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-vaf", &val);
@@ -1776,12 +1776,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_VAF] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_VAF] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_VAF] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-vaf %d",
-			gpio_num_info->gpio_num[SENSOR_VAF]);
+			gpio_num_info->gpio[SENSOR_VAF]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-vdig", &val);
@@ -1794,12 +1794,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_VDIG] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_VDIG] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_VDIG] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-vdig %d",
-				gpio_num_info->gpio_num[SENSOR_VDIG]);
+				gpio_num_info->gpio[SENSOR_VDIG]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-reset", &val);
@@ -1812,12 +1812,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_RESET] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_RESET] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_RESET] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-reset %d",
-			gpio_num_info->gpio_num[SENSOR_RESET]);
+			gpio_num_info->gpio[SENSOR_RESET]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-standby", &val);
@@ -1831,12 +1831,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_STANDBY] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_STANDBY] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_STANDBY] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-standby %d",
-			gpio_num_info->gpio_num[SENSOR_STANDBY]);
+			gpio_num_info->gpio[SENSOR_STANDBY]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-af-pwdm", &val);
@@ -1850,12 +1850,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_VAF_PWDM] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_VAF_PWDM] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_VAF_PWDM] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-af-pwdm %d",
-			gpio_num_info->gpio_num[SENSOR_VAF_PWDM]);
+			gpio_num_info->gpio[SENSOR_VAF_PWDM]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-custom1", &val);
@@ -1869,12 +1869,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO1] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_CUSTOM_GPIO1] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_CUSTOM_GPIO1] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-custom1 %d",
-			gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO1]);
+			gpio_num_info->gpio[SENSOR_CUSTOM_GPIO1]->pin);
 	}
 
 	rc = of_property_read_u32(of_node, "gpio-custom2", &val);
@@ -1888,12 +1888,12 @@ int cam_sensor_util_init_gpio_pin_tbl(
 			rc = -EINVAL;
 			goto free_gpio_info;
 		}
-		gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO2] =
-			gconf->cam_gpio_common_tbl[val].gpio;
+		gpio_num_info->gpio[SENSOR_CUSTOM_GPIO2] =
+			&gconf->cam_gpio_common_tbl[val];
 		gpio_num_info->valid[SENSOR_CUSTOM_GPIO2] = 1;
 
 		CAM_DBG(CAM_SENSOR, "gpio-custom2 %d",
-			gpio_num_info->gpio_num[SENSOR_CUSTOM_GPIO2]);
+			gpio_num_info->gpio[SENSOR_CUSTOM_GPIO2]->pin);
 	} else {
 		rc = 0;
 	}
@@ -1971,7 +1971,7 @@ static int msm_cam_sensor_handle_reg_gpio(int seq_type,
 		CAM_DBG(CAM_SENSOR, "VALID GPIO offset: %d, seqtype: %d",
 			 gpio_offset, seq_type);
 		cam_res_mgr_gpio_set_value(
-			gpio_num_info->gpio_num
+			gpio_num_info->gpio
 			[gpio_offset], val);
 	}
 
@@ -2157,9 +2157,8 @@ int cam_sensor_core_power_up(struct cam_sensor_power_ctrl_t *ctrl,
 				CAM_ERR(CAM_SENSOR, "Invalid gpio_num_info");
 				goto power_up_failed;
 			}
-			CAM_DBG(CAM_SENSOR, "gpio set val %d",
-				gpio_num_info->gpio_num
-				[power_setting->seq_type]);
+			CAM_DBG(CAM_SENSOR, "gpio set seq type %d",
+				power_setting->seq_type);
 
 			rc = msm_cam_sensor_handle_reg_gpio(
 				power_setting->seq_type,
@@ -2277,8 +2276,8 @@ power_up_failed:
 				[power_setting->seq_type])
 				continue;
 			cam_res_mgr_gpio_set_value(
-				gpio_num_info->gpio_num
-				[power_setting->seq_type], GPIOF_OUT_INIT_LOW);
+				gpio_num_info->gpio
+				[power_setting->seq_type], 0);
 			break;
 		case SENSOR_VANA:
 		case SENSOR_VANA1:
@@ -2308,7 +2307,7 @@ power_up_failed:
 					msm_cam_sensor_handle_reg_gpio(
 						power_setting->seq_type,
 						gpio_num_info,
-						GPIOF_OUT_INIT_LOW);
+						0);
 					continue;
 				}
 				power_setting->data[0] =
@@ -2320,7 +2319,7 @@ power_up_failed:
 			}
 
 			msm_cam_sensor_handle_reg_gpio(power_setting->seq_type,
-				gpio_num_info, GPIOF_OUT_INIT_LOW);
+				gpio_num_info, 0);
 
 			break;
 		default:
@@ -2439,7 +2438,7 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 				continue;
 
 			cam_res_mgr_gpio_set_value(
-				gpio_num_info->gpio_num
+				gpio_num_info->gpio
 				[pd->seq_type],
 				(int) pd->config_val);
 
@@ -2479,7 +2478,7 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 						msm_cam_sensor_handle_reg_gpio(
 							pd->seq_type,
 							gpio_num_info,
-							GPIOF_OUT_INIT_LOW);
+							0);
 						continue;
 					}
 					ps->data[0] =
@@ -2495,7 +2494,7 @@ int cam_sensor_util_power_down(struct cam_sensor_power_ctrl_t *ctrl,
 					"error in power up/down seq");
 
 			ret = msm_cam_sensor_handle_reg_gpio(pd->seq_type,
-				gpio_num_info, GPIOF_OUT_INIT_LOW);
+				gpio_num_info, 0);
 
 			if (ret < 0)
 				CAM_ERR(CAM_SENSOR,

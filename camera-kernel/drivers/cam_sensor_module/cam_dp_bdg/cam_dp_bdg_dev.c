@@ -10,7 +10,7 @@
 #include <linux/platform_device.h>
 #include <linux/of.h>
 #include <linux/workqueue.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/interrupt.h>
 #include <linux/delay.h>
 #include "cam_dp_bdg_core.h"
@@ -54,7 +54,7 @@ static const struct  of_device_id dp_bdg_irq_handler_dev_id[] = {
 static bool is_irq_happen;
 static atomic_t initial_state_reported = ATOMIC_INIT(0);
 static int dp_bdg_irq;
-static int dp_bdg_irq_gpio;
+static struct gpio_desc *dp_bdg_irq_gpio;
 static wait_queue_head_t dp_bdg_read_wq;
 static struct dp_bdg_res_info s_dp_bdg_res_info;
 static struct cdev *dp_bdg_irq_handler_cdev;
@@ -198,15 +198,13 @@ static int dp_bdg_irq_handler_probe(struct platform_device *pdev)
 	int ret = 0;
 
 	atomic_set(&initial_state_reported, 0);
-	dp_bdg_irq_gpio = of_get_named_gpio(pdev->dev.of_node,
-		"dp_bdg_irq_pin", 0);
-	ret = gpio_request(dp_bdg_irq_gpio, "dp_bdg_irq_pin");
-	if (ret) {
-		CAM_ERR(CAM_SENSOR, "Error! can't request irq pin %x", dp_bdg_irq_gpio);
-		ret = -EINVAL;
+	dp_bdg_irq_gpio = devm_gpiod_get(&pdev->dev, "dp_bdg_irq", GPIOD_ASIS);
+	if (IS_ERR(dp_bdg_irq_gpio)) {
+		ret = PTR_ERR(dp_bdg_irq_gpio);
+		CAM_ERR(CAM_SENSOR, "Error! can't request irq pin, rc %d", ret);
 		goto fail_exit;
 	}
-	dp_bdg_irq = gpio_to_irq(dp_bdg_irq_gpio);
+	dp_bdg_irq = gpiod_to_irq(dp_bdg_irq_gpio);
 	ret = request_threaded_irq(dp_bdg_irq, NULL,
 			dp_bdg_irq_handler,
 			IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
@@ -258,7 +256,6 @@ fail_exit:
 
 void dp_bdg_irq_handler_remove(struct platform_device *pdev)
 {
-	gpio_free(dp_bdg_irq_gpio);
 	disable_irq(dp_bdg_irq);
 	wake_up_all(&dp_bdg_read_wq);
 

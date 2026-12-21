@@ -8,7 +8,6 @@
 #include <linux/i2c.h>
 #include <linux/kernel.h>
 #include <linux/list.h>
-#include <linux/gpio.h>
 #include <media/v4l2-event.h>
 #include <media/v4l2-subdev.h>
 #include <media/v4l2-ioctl.h>

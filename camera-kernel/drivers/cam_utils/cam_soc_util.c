@@ -7,7 +7,7 @@
 #include <linux/of.h>
 #include <linux/clk.h>
 #include <linux/slab.h>
-#include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/of_gpio.h>
 #include <linux/pinctrl/consumer.h>
 #include "cam_soc_util.h"
@@ -1017,8 +1017,49 @@ int cam_soc_util_set_clk_rate_level(struct cam_hw_soc_info *soc_info,
 	return rc;
 };
 
+int cam_soc_util_gpio_get(struct device *dev, struct cam_gpio_entry *entry)
+{
+	struct gpio_desc *desc;
+	int rc;
+
+	desc = gpiod_get_index(dev, NULL, entry->idx, GPIOD_ASIS);
+	if (IS_ERR(desc))
+		return PTR_ERR(desc);
+
+	gpiod_set_consumer_name(desc, entry->label);
+	/* the tables give the pin's level, not a logical state */
+	if (entry->flags & CAM_GPIO_FLAG_IN)
+		rc = gpiod_direction_input(desc);
+	else
+		rc = gpiod_direction_output_raw(desc,
+			!!(entry->flags & CAM_GPIO_FLAG_OUT_HIGH));
+	if (rc) {
+		gpiod_put(desc);
+		return rc;
+	}
+
+	entry->desc = desc;
+	return 0;
+}
+
+void cam_soc_util_gpio_put(struct cam_gpio_entry *entry)
+{
+	if (entry->desc)
+		gpiod_put(entry->desc);
+	entry->desc = NULL;
+}
+
+void cam_soc_util_gpio_sync(struct cam_soc_gpio_data *gconf)
+{
+	int i;
+
+	for (i = 0; i < gconf->cam_gpio_req_tbl_size; i++)
+		gconf->cam_gpio_common_tbl[gconf->cam_gpio_req_tbl[i].idx].desc =
+			gconf->cam_gpio_req_tbl[i].desc;
+}
+
 static int cam_soc_util_get_dt_gpio_req_tbl(struct device_node *of_node,
-	struct cam_soc_gpio_data *gconf, uint16_t *gpio_array,
+	struct cam_soc_gpio_data *gconf, uint32_t *gpio_array,
 	uint16_t gpio_array_size)
 {
 	int32_t rc = 0, i = 0;
@@ -1060,9 +1101,10 @@ static int cam_soc_util_get_dt_gpio_req_tbl(struct device_node *of_node,
 				val_array[i]);
 			goto free_gpio_req_tbl;
 		}
-		gconf->cam_gpio_req_tbl[i].gpio = gpio_array[val_array[i]];
-		CAM_DBG(CAM_UTIL, "cam_gpio_req_tbl[%d].gpio = %d", i,
-			gconf->cam_gpio_req_tbl[i].gpio);
+		gconf->cam_gpio_req_tbl[i].idx = val_array[i];
+		gconf->cam_gpio_req_tbl[i].pin = gpio_array[val_array[i]];
+		CAM_DBG(CAM_UTIL, "cam_gpio_req_tbl[%d].pin = %u", i,
+			gconf->cam_gpio_req_tbl[i].pin);
 	}
 
 	rc = of_property_read_u32_array(of_node, "gpio-req-tbl-flags",
@@ -1106,7 +1148,8 @@ free_val_array:
 static int cam_soc_util_get_gpio_info(struct cam_hw_soc_info *soc_info)
 {
 	int32_t rc = 0, i = 0;
-	uint16_t *gpio_array = NULL;
+	uint32_t *gpio_array = NULL;
+	struct of_phandle_args gpio_args;
 	int16_t gpio_array_size = 0;
 	struct cam_soc_gpio_data *gconf = NULL;
 	struct device_node *of_node = NULL;
@@ -1129,18 +1172,27 @@ static int cam_soc_util_get_gpio_info(struct cam_hw_soc_info *soc_info)
 
 	CAM_DBG(CAM_UTIL, "gpio count %d", gpio_array_size);
 
-	gpio_array = kcalloc(gpio_array_size, sizeof(uint16_t), GFP_KERNEL);
+	gpio_array = kcalloc(gpio_array_size, sizeof(*gpio_array), GFP_KERNEL);
 	if (!gpio_array)
 		goto free_gpio_conf;
 
 	for (i = 0; i < gpio_array_size; i++) {
-		gpio_array[i] = of_get_named_gpio(of_node, "gpios", i);
-		CAM_DBG(CAM_UTIL, "gpio_array[%d] = %d", i, gpio_array[i]);
+		rc = of_parse_phandle_with_args(of_node, "gpios",
+			"#gpio-cells", i, &gpio_args);
+		if (rc) {
+			CAM_ERR(CAM_UTIL, "failed to read gpio %d, rc %d", i, rc);
+			goto free_gpio_array;
+		}
+		gpio_array[i] = gpio_args.args[0];
+		of_node_put(gpio_args.np);
+		CAM_DBG(CAM_UTIL, "gpio_array[%d] = %u", i, gpio_array[i]);
 	}
 
 	gconf = kzalloc(sizeof(*gconf), GFP_KERNEL);
-	if (!gconf)
-		return -ENOMEM;
+	if (!gconf) {
+		rc = -ENOMEM;
+		goto free_gpio_array;
+	}
 
 	rc = cam_soc_util_get_dt_gpio_req_tbl(of_node, gconf, gpio_array,
 		gpio_array_size);
@@ -1156,8 +1208,10 @@ static int cam_soc_util_get_gpio_info(struct cam_hw_soc_info *soc_info)
 		goto free_gpio_array;
 	}
 
-	for (i = 0; i < gpio_array_size; i++)
-		gconf->cam_gpio_common_tbl[i].gpio = gpio_array[i];
+	for (i = 0; i < gpio_array_size; i++) {
+		gconf->cam_gpio_common_tbl[i].idx = i;
+		gconf->cam_gpio_common_tbl[i].pin = gpio_array[i];
+	}
 
 	gconf->cam_gpio_common_tbl_size = gpio_array_size;
 	soc_info->gpio_data = gconf;
@@ -1201,27 +1255,28 @@ static int cam_soc_util_request_gpio_table(
 		return -EINVAL;
 	}
 	for (i = 0; i < size; i++) {
-		CAM_DBG(CAM_UTIL, "i=%d, gpio=%d dir=%ld", i,
-			gpio_tbl[i].gpio, gpio_tbl[i].flags);
+		CAM_DBG(CAM_UTIL, "i=%d, gpio=%u dir=%ld", i,
+			gpio_tbl[i].pin, gpio_tbl[i].flags);
 	}
 	if (gpio_en) {
 		for (i = 0; i < size; i++) {
-			rc = gpio_request_one(gpio_tbl[i].gpio,
-				gpio_tbl[i].flags, gpio_tbl[i].label);
+			rc = cam_soc_util_gpio_get(soc_info->dev,
+				&gpio_tbl[i]);
 			if (rc) {
 				/*
 				 * After GPIO request fails, contine to
 				 * apply new gpios, outout a error message
 				 * for driver bringup debug
 				 */
-				CAM_ERR(CAM_UTIL, "gpio %d:%s request fails",
-					gpio_tbl[i].gpio, gpio_tbl[i].label);
+				CAM_ERR(CAM_UTIL, "gpio %u:%s request fails",
+					gpio_tbl[i].pin, gpio_tbl[i].label);
 			}
 		}
 	} else {
 		for (i = 0; i < size; i++)
-			gpio_free(gpio_tbl[i].gpio);
+			cam_soc_util_gpio_put(&gpio_tbl[i]);
 	}
+	cam_soc_util_gpio_sync(gpio_conf);
 
 	return rc;
 }

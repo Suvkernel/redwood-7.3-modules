@@ -9,7 +9,7 @@
 #include <linux/module.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
-#include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/pinctrl/consumer.h>
 #include "cam_debug_util.h"
 #include "cam_res_mgr_api.h"
@@ -435,9 +435,10 @@ static bool __cam_res_mgr_find_if_gpio_is_shared(uint gpio)
 }
 
 
-int cam_res_mgr_gpio_request(struct device *dev, uint gpio,
-		unsigned long flags, const char *label)
+int cam_res_mgr_gpio_request(struct device *dev,
+		struct cam_gpio_entry *entry)
 {
+	uint                         gpio = entry->pin;
 	int                          rc = 0;
 	bool                         dev_found = false;
 	bool                         gpio_found = false;
@@ -462,12 +463,14 @@ int cam_res_mgr_gpio_request(struct device *dev, uint gpio,
 	 */
 	if (!gpio_found) {
 		CAM_DBG(CAM_RES, "gpio: %u not found in gpio_res list", gpio);
-		rc = gpio_request_one(gpio, flags, label);
+		rc = cam_soc_util_gpio_get(dev, entry);
 		if (rc) {
 			CAM_ERR(CAM_RES, "gpio %d:%s request fails rc = %d",
-				gpio, label, rc);
+				gpio, entry->label, rc);
 			goto end;
 		}
+	} else {
+		entry->desc = gpio_res->desc;
 	}
 
 	/*
@@ -487,6 +490,7 @@ int cam_res_mgr_gpio_request(struct device *dev, uint gpio,
 			goto end;
 		}
 		gpio_res->gpio = gpio;
+		gpio_res->desc = entry->desc;
 		gpio_res->power_on_count = 0;
 		INIT_LIST_HEAD(&gpio_res->list);
 		INIT_LIST_HEAD(&gpio_res->dev_list);
@@ -564,7 +568,7 @@ bool cam_res_mgr_util_check_if_gpio_is_shared(
 	}
 
 	for (i = 0; i < size; i++) {
-		found = __cam_res_mgr_find_if_gpio_is_shared(gpio_tbl[i].gpio);
+		found = __cam_res_mgr_find_if_gpio_is_shared(gpio_tbl[i].pin);
 		if (found)
 			return found;
 	}
@@ -573,8 +577,10 @@ bool cam_res_mgr_util_check_if_gpio_is_shared(
 }
 EXPORT_SYMBOL(cam_res_mgr_util_check_if_gpio_is_shared);
 
-static void cam_res_mgr_gpio_free(struct device *dev, uint gpio)
+static void cam_res_mgr_gpio_free(struct device *dev,
+		struct cam_gpio_entry *entry)
 {
+	uint                   gpio = entry->pin;
 	bool                   gpio_found = false;
 	bool                   need_free = true;
 	int                    dev_num = 0;
@@ -644,22 +650,25 @@ static void cam_res_mgr_gpio_free(struct device *dev, uint gpio)
 		}
 
 		CAM_DBG(CAM_RES, "freeing gpio: %u", gpio);
-		gpio_free(gpio);
+		cam_soc_util_gpio_put(entry);
 	}
+	/* another device still holds a shared one */
+	entry->desc = NULL;
 
 	mutex_unlock(&cam_res->gpio_res_lock);
 }
 
 void cam_res_mgr_gpio_free_arry(struct device *dev,
-		const struct cam_gpio_entry *array, size_t num)
+		struct cam_gpio_entry *array, size_t num)
 {
 	while (num--)
-		cam_res_mgr_gpio_free(dev, (array[num]).gpio);
+		cam_res_mgr_gpio_free(dev, &array[num]);
 }
 EXPORT_SYMBOL(cam_res_mgr_gpio_free_arry);
 
-int cam_res_mgr_gpio_set_value(unsigned int gpio, int value)
+int cam_res_mgr_gpio_set_value(struct cam_gpio_entry *entry, int value)
 {
+	uint gpio = entry->pin;
 	int rc = 0;
 	bool found = false;
 	struct cam_gpio_res *gpio_res = NULL;
@@ -679,19 +688,19 @@ int cam_res_mgr_gpio_set_value(unsigned int gpio, int value)
 	 * gpio_res_list, otherwise, need add ref count support
 	 **/
 	if (!found) {
-		gpio_set_value_cansleep(gpio, value);
+		gpiod_set_raw_value_cansleep(entry->desc, value);
 	} else {
 		if (value) {
 			gpio_res->power_on_count++;
 			if (gpio_res->power_on_count < 2) {
-				gpio_set_value_cansleep(gpio, value);
+				gpiod_set_raw_value_cansleep(entry->desc, value);
 				CAM_DBG(CAM_RES,
 					"Shared GPIO(%d) : HIGH", gpio);
 			}
 		} else {
 			gpio_res->power_on_count--;
 			if (gpio_res->power_on_count < 1) {
-				gpio_set_value_cansleep(gpio, value);
+				gpiod_set_raw_value_cansleep(entry->desc, value);
 				CAM_DBG(CAM_RES,
 					"Shared GPIO(%d) : LOW", gpio);
 			}

@@ -10,7 +10,7 @@
 #include <linux/platform_device.h>
 #include <linux/of.h>
 #include <linux/workqueue.h>
-#include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/interrupt.h>
 #include <linux/delay.h>
 #include "cam_dp_bdg_lt7911d_core.h"
@@ -25,7 +25,7 @@
 
 typedef struct {
 	/* ctl reset gpio */
-	int dp_ctl_rst_gpio;
+	struct gpio_desc *dp_ctl_rst_gpio;
 	/* ctl reset irq */
 	int dp_ctl_rst_irq;
 	/* work queue for rst irq */
@@ -65,7 +65,7 @@ static const struct  of_device_id dp_bdg_handler_lt7911d_dev_id[] = {
 static bool is_irq_happen;
 static atomic_t initial_state_reported = ATOMIC_INIT(0);
 static int dp_bdg_irq;
-static int dp_bdg_irq_gpio;
+static struct gpio_desc *dp_bdg_irq_gpio;
 static wait_queue_head_t dp_bdg_read_wq;
 static struct dp_bdg_lt7911d_res_info s_dp_bdg_res_info;
 static struct cdev *dp_bdg_irq_handler_cdev;
@@ -217,7 +217,7 @@ static void dp_bdg_ctl_rst_work(struct work_struct *work)
 	static bool line_connect_pin = false;
 
 	/*1. read gpio */
-	line_connect_pin = gpio_get_value(dp_ctl_rst.dp_ctl_rst_gpio);
+	line_connect_pin = gpiod_get_raw_value(dp_ctl_rst.dp_ctl_rst_gpio);
 
 	/*2. check and reset proc */
 	if (line_connect_pin == true) {
@@ -235,29 +235,16 @@ static int dp_bdg_ctl_rst_irq_regist(struct platform_device *pdev)
 {
 	int ret = 0;
 	CAM_INFO(CAM_SENSOR, "LT7911 %s enter!",__func__);
-	dp_ctl_rst.dp_ctl_rst_gpio= of_get_named_gpio(pdev->dev.of_node,
-			"dp_ctl_rst_pin", 0);
-
-	if (!gpio_is_valid(dp_ctl_rst.dp_ctl_rst_gpio)) {
-		CAM_ERR(CAM_SENSOR, "LT7911 ctl_rst invalid");
-		ret = -EINVAL;
+	dp_ctl_rst.dp_ctl_rst_gpio = devm_gpiod_get(&pdev->dev, "dp_ctl_rst",
+			GPIOD_IN);
+	if (IS_ERR(dp_ctl_rst.dp_ctl_rst_gpio)) {
+		ret = PTR_ERR(dp_ctl_rst.dp_ctl_rst_gpio);
+		CAM_ERR(CAM_SENSOR, "LT7911 can't request ctl_rst, rc %d", ret);
 		goto err_exit;
-	}
-
-	ret = gpio_request(dp_ctl_rst.dp_ctl_rst_gpio, "dp_ctl_rst_pin");
-	if (ret) {
-		CAM_ERR(CAM_SENSOR, "LT7911 can't request ctl_rst %x", dp_ctl_rst.dp_ctl_rst_gpio);
-		ret = -EPERM;
-		goto err_exit;
-	}
-
-	ret = gpio_direction_input(dp_ctl_rst.dp_ctl_rst_gpio);
-	if (ret) {
-		CAM_ERR(CAM_SENSOR, "LT7911 ctl_rst Set input direction failed!");
 	}
 
 	// IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING
-	dp_ctl_rst.dp_ctl_rst_irq = gpio_to_irq(dp_ctl_rst.dp_ctl_rst_gpio);
+	dp_ctl_rst.dp_ctl_rst_irq = gpiod_to_irq(dp_ctl_rst.dp_ctl_rst_gpio);
 	ret = request_threaded_irq(dp_ctl_rst.dp_ctl_rst_irq, NULL,
 			dp_ctl_rst_irq_handler,
 			IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
@@ -283,15 +270,13 @@ static int dp_bdg_irq_lt7911d_probe(struct platform_device *pdev)
 	CAM_INFO(CAM_SENSOR, "%s %d",__func__,__LINE__);
 
 	atomic_set(&initial_state_reported, 0);
-	dp_bdg_irq_gpio = of_get_named_gpio(pdev->dev.of_node,
-			"dp_bdg_irq_pin", 0);
-	ret = gpio_request(dp_bdg_irq_gpio, "dp_bdg_irq_pin");
-	if (ret) {
-		CAM_ERR(CAM_SENSOR, "Error! can't request irq pin %x", dp_bdg_irq_gpio);
-		ret = -EINVAL;
+	dp_bdg_irq_gpio = devm_gpiod_get(&pdev->dev, "dp_bdg_irq", GPIOD_ASIS);
+	if (IS_ERR(dp_bdg_irq_gpio)) {
+		ret = PTR_ERR(dp_bdg_irq_gpio);
+		CAM_ERR(CAM_SENSOR, "Error! can't request irq pin, rc %d", ret);
 		goto fail_exit;
 	}
-	dp_bdg_irq = gpio_to_irq(dp_bdg_irq_gpio);
+	dp_bdg_irq = gpiod_to_irq(dp_bdg_irq_gpio);
 
 	ret = request_threaded_irq(dp_bdg_irq, NULL,
 			dp_bdg_lt7911d_irq_handler,
@@ -349,7 +334,6 @@ fail_exit:
 
 void dp_bdg_irq_lt7911d_remove(struct platform_device *pdev)
 {
-	gpio_free(dp_bdg_irq_gpio);
 	disable_irq(dp_bdg_irq);
 	wake_up_all(&dp_bdg_read_wq);
 

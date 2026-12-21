@@ -22,9 +22,23 @@
 #include "cam_io_util.h"
 #include <media/cam_defs.h>
 
-/* One GPIO of a camera GPIO table, requested with gpio_request_one() */
+/* gpio-req-tbl-flags: an input, or an output and its initial level */
+#define CAM_GPIO_FLAG_IN        BIT(0)
+#define CAM_GPIO_FLAG_OUT_HIGH  BIT(1)
+
+/**
+ * struct cam_gpio_entry - One GPIO of a camera GPIO table
+ *
+ * @desc:  Descriptor, held only while the table is requested
+ * @idx:   Index in the device's gpios property
+ * @pin:   Pin number on its controller, which the shared GPIO lists name
+ * @flags: CAM_GPIO_FLAG_*
+ * @label: Consumer name
+ */
 struct cam_gpio_entry {
-	unsigned int gpio;
+	struct gpio_desc *desc;
+	uint32_t idx;
+	uint32_t pin;
 	unsigned long flags;
 	const char *label;
 };
@@ -124,6 +138,32 @@ struct cam_soc_gpio_data {
 	struct cam_gpio_entry *cam_gpio_req_tbl;
 	uint8_t cam_gpio_req_tbl_size;
 };
+
+/**
+ * cam_soc_util_gpio_get()
+ *
+ * @brief:  Request a GPIO of the device and set it up as its flags say
+ *
+ * @dev:    Device with the gpios property
+ * @entry:  GPIO table entry, holds the descriptor on success
+ *
+ * @return: Success or failure
+ */
+int cam_soc_util_gpio_get(struct device *dev, struct cam_gpio_entry *entry);
+
+/**
+ * cam_soc_util_gpio_put()
+ *
+ * @brief:  Release the GPIO of an entry, if it is held
+ */
+void cam_soc_util_gpio_put(struct cam_gpio_entry *entry);
+
+/**
+ * cam_soc_util_gpio_sync()
+ *
+ * @brief:  Show the requested descriptors in the common table, or clear them
+ */
+void cam_soc_util_gpio_sync(struct cam_soc_gpio_data *gconf);
 
 /**
  * struct cam_hw_soc_info:  Soc information pertaining to specific instance of

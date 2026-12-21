@@ -37,13 +37,13 @@ void lt7911d_chip_reset(void)
 	gpio_tbl = gpio_conf->cam_gpio_req_tbl;
 
 	if (cam_dp_bdg_cam_ctrl) {
-		if (gpio_is_valid(gpio_tbl[0].gpio)) {
+		if (gpio_tbl[0].desc) {
 			CAM_INFO(CAM_SENSOR,"LT7911 chip reset!");
-			gpio_set_value(gpio_tbl[0].gpio, 0);    // HIGH
+			gpiod_set_raw_value(gpio_tbl[0].desc, 0);    // HIGH
 			msleep(100);
-			gpio_set_value(gpio_tbl[0].gpio, 1);    // LOW
+			gpiod_set_raw_value(gpio_tbl[0].desc, 1);    // LOW
 			msleep(100);
-			gpio_set_value(gpio_tbl[0].gpio, 0);    // HIGH
+			gpiod_set_raw_value(gpio_tbl[0].desc, 0);    // HIGH
 		}
 	}
 }

@@ -40,13 +40,15 @@ struct cam_dev_res {
  *
  * @list           : List member used to append this node to a gpio list
  * @dev_list       : List the device which request this gpio
- * @gpio           : Gpio value
+ * @gpio           : Pin number
+ * @desc           : Gpio descriptor, shared by the devices
  * @power_on_count : Record the power on times of this gpio
  */
 struct cam_gpio_res {
 	struct list_head list;
 	struct list_head dev_list;
 	unsigned int     gpio;
+	struct gpio_desc *desc;
 	int              power_on_count;
 };
 

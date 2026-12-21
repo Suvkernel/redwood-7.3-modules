@@ -253,8 +253,10 @@ struct camera_vreg_t {
 	enum camera_vreg_type type;
 };
 
+struct cam_gpio_entry;
+
 struct msm_camera_gpio_num_info {
-	uint16_t gpio_num[SENSOR_SEQ_TYPE_MAX];
+	struct cam_gpio_entry *gpio[SENSOR_SEQ_TYPE_MAX];
 	uint8_t valid[SENSOR_SEQ_TYPE_MAX];
 };
 

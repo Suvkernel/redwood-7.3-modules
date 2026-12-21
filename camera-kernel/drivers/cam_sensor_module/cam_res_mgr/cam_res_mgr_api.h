@@ -66,14 +66,12 @@ bool cam_res_mgr_util_check_if_gpio_is_shared(
  *  gpio_res.
  *
  * @dev   : Pointer to the device
- * @gpio  : The GPIO number
- * @flags : GPIO configuration as specified by GPIOF_*
- * @label : A literal description string of this GPIO
+ * @entry : The GPIO table entry, holds the descriptor on success
  *
  * @return Status of operation. Negative in case of error. Zero otherwise.
  */
-int cam_res_mgr_gpio_request(struct device *dev, unsigned int gpio,
-		unsigned long flags, const char *label);
+int cam_res_mgr_gpio_request(struct device *dev,
+	struct cam_gpio_entry *entry);
 
 /**
  * @brief: Free a array GPIO
@@ -81,26 +79,26 @@ int cam_res_mgr_gpio_request(struct device *dev, unsigned int gpio,
  *  Free the GPIOs and release corresponding gpio_res.
  *
  * @dev   : Pointer to the device
- * @gpio  : Array of the GPIO number
+ * @array : The GPIO table
  * @num   : The number of gpio
  *
  * @return Status of operation. Negative in case of error. Zero otherwise.
  */
 void cam_res_mgr_gpio_free_arry(struct device *dev,
-	const struct cam_gpio_entry *array, size_t num);
+	struct cam_gpio_entry *array, size_t num);
 
 /**
  * @brief: Set GPIO power level
  *
  *  Add ref count support for shared GPIOs.
  *
- * @gpio   : The GPIO number
+ * @entry  : The GPIO table entry
  * @value  : The power level need to setup
  *
  * @return Status of operation. Negative in case of error. Zero otherwise.
  * -EINVAL will be returned if the gpio can't be found in gpio_res_list.
  */
-int cam_res_mgr_gpio_set_value(unsigned int gpio, int value);
+int cam_res_mgr_gpio_set_value(struct cam_gpio_entry *entry, int value);
 
 
 /**
