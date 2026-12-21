@@ -35,9 +35,9 @@ static struct rmnet_ll_endpoint *rmnet_ll_ipa_ep;
 static struct sk_buff_head tx_pending_list;
 extern spinlock_t rmnet_ll_tx_lock;
 
-static void rmnet_ll_ipa_tx_pending(struct tasklet_struct *t);
-DECLARE_TASKLET(tx_pending_task, rmnet_ll_ipa_tx_pending);
-static void rmnet_ll_ipa_tx_pending(struct tasklet_struct *t)
+static void rmnet_ll_ipa_tx_pending(struct work_struct *work);
+static DECLARE_WORK(tx_pending_work, rmnet_ll_ipa_tx_pending);
+static void rmnet_ll_ipa_tx_pending(struct work_struct *work)
 {
 	struct rmnet_ll_stats *stats = rmnet_ll_get_stats();
 	struct sk_buff *skb;
@@ -69,7 +69,7 @@ static void rmnet_ll_ipa_rx(void *arg, void *rx_data)
 
 	if (arg == (void *)(uintptr_t)(IPA_RMNET_LL_FLOW_EVT)) {
 		stats->tx_enabled++;
-		tasklet_schedule(&tx_pending_task);
+		queue_work(system_bh_wq, &tx_pending_work);
 		return;
 	}
 
