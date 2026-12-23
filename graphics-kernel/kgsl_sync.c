@@ -800,8 +800,13 @@ static void kgsl_count_hw_fences(struct kgsl_drawobj_sync_event *event, struct d
 
 void kgsl_get_fence_name(struct dma_fence *f, char *name, u32 max_size)
 {
-	int len = scnprintf(name, max_size, "%s %s", f->ops->get_driver_name(f),
-			f->ops->get_timeline_name(f));
+	int len;
+
+	/* Names may only be used inside one RCU section; ops can be detached */
+	rcu_read_lock();
+	len = scnprintf(name, max_size, "%s %s", dma_fence_driver_name(f),
+			dma_fence_timeline_name(f));
+	rcu_read_unlock();
 
 	scnprintf(name + len, max_size - len, ": %llu", (u64)f->seqno);
 }
