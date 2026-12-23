@@ -4872,9 +4872,11 @@ static struct dma_fence *_sde_plane_get_input_hw_fence(struct drm_plane *plane, 
 		} else if (test_bit(SYNX_HW_FENCE_FLAG_ENABLED_BIT, &fence->flags)) {
 			input_hw_fence = fence;
 
+			rcu_read_lock();
 			SDE_DEBUG("input hwfence ctx:%llu seqno:%llu f:0x%lx timeline:%s\n",
 				fence->context, fence->seqno, fence->flags,
-				fence->ops->get_timeline_name(fence));
+				dma_fence_timeline_name(fence));
+			rcu_read_unlock();
 		}
 
 		SDE_EVT32_VERBOSE(DRMID(plane), fence->flags);
@@ -4994,9 +4996,11 @@ static void _crtc_check_hw_fence_is_waiting(struct drm_crtc *crtc, struct dma_fe
 			SDE_EVTLOG_L32(fence->context), SDE_EVTLOG_H32(fence->seqno),
 			SDE_EVTLOG_L32(fence->seqno), fence->flags, SDE_EVTLOG_FUNC_CASE2);
 
+		rcu_read_lock();
 		SDE_DEBUG("waiting hw-fence name:%s ctx:0x%llx seq:0x%llx status:%d flags:0x%lx\n",
-			fence->ops->get_driver_name(fence), fence->context, fence->seqno,
+			dma_fence_driver_name(fence), fence->context, fence->seqno,
 			dma_fence_get_status(fence), fence->flags);
+		rcu_read_unlock();
 	}
 }
 
