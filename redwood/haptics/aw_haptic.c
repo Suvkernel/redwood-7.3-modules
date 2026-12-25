@@ -1011,6 +1011,25 @@ static int awinic_parse_dt(struct awinic *awinic, struct device *dev,
 
  ******************************************************/
 
+
+/*
+ * Stop the chip's timers and work before its queue is destroyed: a timer
+ * that fires later queues work on a freed queue. The queue is drained
+ * first, as running work can start a timer, and again after, for work a
+ * timer queued before it was cancelled.
+ */
+#define AW_HAPTIC_QUIESCE(aw)						\
+do {									\
+	cancel_delayed_work_sync(&(aw)->ram_work);			\
+	flush_workqueue((aw)->work_queue);				\
+	hrtimer_cancel(&(aw)->timer);					\
+	hrtimer_cancel(&(aw)->stop_timer);				\
+	hrtimer_cancel(&(aw)->hap_disable_timer);			\
+	hrtimer_cancel(&(aw)->haptic_audio.timer);			\
+	destroy_workqueue((aw)->work_queue);				\
+	(aw)->work_queue = NULL;					\
+} while (0)
+
 static int awinic_i2c_probe(struct i2c_client *i2c)
 
 {
@@ -1324,7 +1343,8 @@ static int awinic_i2c_probe(struct i2c_client *i2c)
 
 
 
-		awinic->aw8697->work_queue = alloc_ordered_workqueue("aw8697_vibrator_work_queue", WQ_MEM_RECLAIM);
+		awinic->aw8697->work_queue = alloc_ordered_workqueue("aw8697_vibrator_work_queue",
+								      WQ_HIGHPRI | WQ_MEM_RECLAIM);
 
 		if (!awinic->aw8697->work_queue) {
 
@@ -1332,6 +1352,7 @@ static int awinic_i2c_probe(struct i2c_client *i2c)
 
 				__func__);
 
+			ret = -ENOMEM;
 			goto err_aw8697_sysfs;
 
 		}
@@ -1535,6 +1556,7 @@ static int awinic_i2c_probe(struct i2c_client *i2c)
 
 				__func__);
 
+			ret = -ENOMEM;
 			goto err_aw86927_sysfs;
 
 		}
@@ -1671,6 +1693,8 @@ aw86927_destroy_ff:
 		input_ff_destroy(awinic->aw86927->input_dev);
 
 err_aw86927_input_ff:
+	if (awinic->name == AW86927 && awinic->aw86927->work_queue)
+		AW_HAPTIC_QUIESCE(awinic->aw86927);
 
 err_aw86927_sysfs:
 
@@ -1701,6 +1725,8 @@ aw8697_destroy_ff:
 		input_ff_destroy(awinic->aw8697->input_dev);
 
 err_aw8697_input_ff:
+	if (awinic->name == AW8697 && awinic->aw8697->work_queue)
+		AW_HAPTIC_QUIESCE(awinic->aw8697);
 
 err_aw8697_sysfs:
 
@@ -1768,6 +1794,9 @@ static void awinic_i2c_remove(struct i2c_client *i2c)
 
 		aw_err("%s remove aw8697\n", __func__);
 
+		/* Stop new effects before the timers, queue and state go */
+		input_unregister_device(awinic->aw8697->input_dev);
+
 		misc_deregister(&aw8697_haptic_misc);
 
 		sysfs_remove_group(&i2c->dev.kobj,
@@ -1788,13 +1817,9 @@ static void awinic_i2c_remove(struct i2c_client *i2c)
 
 			devm_gpiod_put(&i2c->dev, awinic->aw8697->reset_gpio);
 
-		if (awinic->aw8697 != NULL) {
+		if (awinic->aw8697 != NULL)
 
-			flush_workqueue(awinic->aw8697->work_queue);
-
-			destroy_workqueue(awinic->aw8697->work_queue);
-
-		}
+			AW_HAPTIC_QUIESCE(awinic->aw8697);
 
 		devm_kfree(&i2c->dev, awinic->aw8697);
 
@@ -1803,6 +1828,9 @@ static void awinic_i2c_remove(struct i2c_client *i2c)
 	} else if (awinic->name == AW86927) {
 
 		aw_err("%s remove aw86927\n", __func__);
+
+		/* Stop new effects before the timers, queue and state go */
+		input_unregister_device(awinic->aw86927->input_dev);
 
 		sysfs_remove_group(&i2c->dev.kobj,
 
@@ -1822,13 +1850,9 @@ static void awinic_i2c_remove(struct i2c_client *i2c)
 
 			devm_gpiod_put(&i2c->dev, awinic->aw86927->reset_gpio);
 
-		if (awinic->aw86927 != NULL) {
+		if (awinic->aw86927 != NULL)
 
-			flush_workqueue(awinic->aw86927->work_queue);
-
-			destroy_workqueue(awinic->aw86927->work_queue);
-
-		}
+			AW_HAPTIC_QUIESCE(awinic->aw86927);
 
 		devm_kfree(&i2c->dev, awinic->aw86927);
 
