@@ -2522,7 +2522,12 @@ done:
 }
 EXPORT_SYMBOL(voc_update_amr_vocoder_rate);
 
-static int voice_send_start_voice_cmd(struct voice_data *v)
+/*
+ * @wait: false sends START_VOICE and returns, the way STANDBY_VOICE is sent.
+ * The call resume comes from the PCM trigger, which runs atomic under the
+ * stream lock, so it must not sleep until the DSP answers.
+ */
+static int __voice_send_start_voice_cmd(struct voice_data *v, bool wait)
 {
 	struct apr_hdr mvm_start_voice_cmd;
 	int ret = 0;
@@ -2561,6 +2566,8 @@ static int voice_send_start_voice_cmd(struct voice_data *v)
 		pr_err("Fail in sending VSS_IMVM_CMD_START_VOICE\n");
 		goto fail;
 	}
+	if (!wait)
+		return 0;
 	ret = wait_event_timeout(v->mvm_wait,
 				 (v->mvm_state == CMD_STATUS_SUCCESS),
 				 msecs_to_jiffies(TIMEOUT_MS));
@@ -2579,6 +2586,11 @@ static int voice_send_start_voice_cmd(struct voice_data *v)
 	return 0;
 fail:
 	return ret;
+}
+
+static int voice_send_start_voice_cmd(struct voice_data *v)
+{
+	return __voice_send_start_voice_cmd(v, true);
 }
 
 static void voc_get_tx_rx_topology(struct voice_data *v,
@@ -7511,7 +7523,7 @@ int voc_resume_voice_call(uint32_t session_id)
 	struct voice_data *v = voice_get_session(session_id);
 	int ret = 0;
 
-	ret = voice_send_start_voice_cmd(v);
+	ret = __voice_send_start_voice_cmd(v, false);
 	if (ret < 0) {
 		pr_err("Fail in sending START_VOICE\n");
 		goto fail;
