@@ -4,14 +4,14 @@ The vendor and out-of-tree kernel modules for the Redmi Note 12 Pro 5G /
 POCO X5 Pro 5G (`redwood`, SM7325) on Linux 7.3. It covers the Qualcomm
 techpack drivers (display, GPU, audio, camera, Wi-Fi, mobile data,
 TrustZone) and redwood's board drivers, built against
-[redwood-7.3-kernel](https://github.com/Suvkernel/redwood-7.3-kernel).
+[redwood-7.3-kernel](https://github.com/xiaomi-sm7325-devs/redwood-7.3-kernel).
 
 Together with the in-tree modules, this makes up the 282 modules the
 flashable zip ships: 207 in-tree and 75 from here. The HyperOS-only modules
 are built here as well and shipped separately.
 
 The trees come from
-[redwood-6.18-modules](https://github.com/Suvkernel/redwood-6.18-modules)
+[redwood-6.18-modules](https://github.com/xiaomi-sm7325-devs/redwood-6.18-modules)
 and are changed only where 7.3 requires it. Each commit states what changed
 and why.
 
