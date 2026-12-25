@@ -283,9 +283,13 @@ static inline bool cass_idle_cpu(int cpu, struct task_struct *p)
 	if (available_idle_cpu(cpu))
 		return true;
 
-	/* A runqueue with only SCHED_IDLE tasks counts as idle for a normal task */
+	/*
+	 * A runqueue with only SCHED_IDLE tasks counts as idle for a normal
+	 * task, unless a wakeup is already queued for it: that task lands
+	 * first and the CPU is no longer free.
+	 */
 	return rq->nr_running && rq->nr_running == rq->cfs.h_nr_idle &&
-	       !task_has_idle_policy(p);
+	       !READ_ONCE(rq->ttwu_pending) && !task_has_idle_policy(p);
 }
 
 static inline unsigned long cass_min_freq_cap(int cpu, unsigned long cap_orig)
