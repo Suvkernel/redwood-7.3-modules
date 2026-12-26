@@ -21,6 +21,7 @@
 #include <sound/soc.h>
 #include <sound/soc-dapm.h>
 #include <sound/tlv.h>
+#include "btpower.h"
 #include "btfm_slim.h"
 #include <linux/version.h>
 
@@ -186,8 +187,11 @@ static void btfm_slim_dai_shutdown(struct snd_pcm_substream *substream,
 		return;
 	}
 
+	/* keep btpower from cutting the chip's power mid-teardown */
+	btpower_slim_teardown_begin();
 	btfm_slim_disable_ch(btfmslim, ch, rxport, nchan);
 	btfm_slim_hw_deinit(btfmslim);
+	btpower_slim_teardown_end();
 }
 
 static int btfm_slim_dai_hw_params(struct snd_pcm_substream *substream,

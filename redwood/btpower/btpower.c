@@ -198,6 +198,14 @@ static int pwr_state;
 static struct class *bt_class;
 static int bt_major;
 static int soc_id;
+/*
+ * Held by btfmslim from the moment it starts closing a SLIMbus port until it
+ * has finished the post-close wait and dropped the hardware, and by
+ * BT_CMD_PWR_CTRL around every power change.  Without it the HAL could pull
+ * BT_EN/reset low in the middle of that teardown, after a SCO call, and the
+ * next power-up then got no answer to HCI Get Version.
+ */
+static DEFINE_MUTEX(btpower_slim_lock);
 static bool probe_finished;
 
 static int bt_vreg_enable(struct bt_power_vreg_data *vreg)
@@ -988,6 +996,18 @@ int btpower_get_chipset_version(void)
 }
 EXPORT_SYMBOL(btpower_get_chipset_version);
 
+void btpower_slim_teardown_begin(void)
+{
+	mutex_lock(&btpower_slim_lock);
+}
+EXPORT_SYMBOL(btpower_slim_teardown_begin);
+
+void btpower_slim_teardown_end(void)
+{
+	mutex_unlock(&btpower_slim_lock);
+}
+EXPORT_SYMBOL(btpower_slim_teardown_end);
+
 static void  set_pwr_srcs_status(struct bt_power_vreg_data *handle)
 {
 	int ldo_index;
@@ -1057,7 +1077,10 @@ static long bt_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		pr_warn("%s: BT_CMD_PWR_CTRL pwr_cntrl: %d\n",
 			__func__, pwr_cntrl);
 		if (pwr_state != pwr_cntrl) {
+			/* let a SLIMbus teardown in progress finish first */
+			mutex_lock(&btpower_slim_lock);
 			ret = bluetooth_power(pwr_cntrl);
+			mutex_unlock(&btpower_slim_lock);
 			if (!ret)
 				pwr_state = pwr_cntrl;
 		} else {

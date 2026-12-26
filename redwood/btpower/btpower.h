@@ -72,6 +72,8 @@ struct btpower_platform_data {
 
 int btpower_register_slimdev(struct device *dev);
 int btpower_get_chipset_version(void);
+void btpower_slim_teardown_begin(void);
+void btpower_slim_teardown_end(void);
 int btpower_aop_mbox_init(struct btpower_platform_data *pdata);
 
 #define BT_CMD_SLIM_TEST		0xbfac

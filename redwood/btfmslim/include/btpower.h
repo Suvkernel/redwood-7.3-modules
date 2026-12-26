@@ -409,6 +409,8 @@ struct platform_pwr_data {
 
 int btpower_register_slimdev(struct device *dev);
 int btpower_get_chipset_version(void);
+void btpower_slim_teardown_begin(void);
+void btpower_slim_teardown_end(void);
 int btpower_aop_mbox_init(struct platform_pwr_data *pdata);
 int bt_aop_pdc_reconfig(struct platform_pwr_data *pdata);
 
